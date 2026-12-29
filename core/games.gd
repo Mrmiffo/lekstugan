@@ -57,4 +57,16 @@ const LIST: Array[Dictionary] = [
 		"icon": "res://menu/puzzle.svg",
 		"color": Color("fff1a8"),
 	},
+	{
+		"title": "Brandkår",
+		"scene": "res://games/city/fire.tscn",
+		"icon": "res://menu/fire.svg",
+		"color": Color("ffe0b8"),
+	},
+	{
+		"title": "Polis",
+		"scene": "res://games/city/police.tscn",
+		"icon": "res://menu/police.svg",
+		"color": Color("a9c9f5"),
+	},
 ]

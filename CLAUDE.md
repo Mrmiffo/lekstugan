@@ -51,6 +51,14 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 - 40 pieces are about 10 x 11 mm on the phone. Smaller than that is too small for a finger.
 - Puzzles are made from our pictures, coloured stencils and the drawings from Rita. No gallery permission.
 
+## The city (Brandkår and Polis)
+
+- `CityMap` makes the streets: a maze with exactly one way to everything for the fire engine, an open city without dead ends for the police.
+- The finger leads along the streets only (`follow`), so slipping across a house never gets anybody to the other side.
+- Fire: she plans, then the engine drives. The way should be a good bit, but not the longest there is: that one leaves no wrong streets to choose.
+- Police: the car always drives at the same speed, along the way she draws. Whoever it's after keeps moving, but is always slower. Nobody gets away.
+- The thief is a friendly one and is caught without any violence.
+
 ## Testing
 
 `tests/run.sh <Godot console exe> [folder for screenshots]` runs everything, twelve parts at a time, in a bit more than two minutes.

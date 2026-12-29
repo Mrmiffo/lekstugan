@@ -1,16 +1,16 @@
 extends Control
 ## Start screen. Pages side by side: the meadow to play in is furthest to the left (page 0),
-## then the games in Games.LIST, up to 10 per page. She swipes between them.
+## then the games in Games.LIST, up to 12 per page. She swipes between them.
 ## In the meadow a swipe is wind instead, so a home button leads back.
 
 const MEADOW := 0
-const COLUMNS := 5
+const COLUMNS := 6
 const PER_PAGE := COLUMNS * 2
 ## With only one row of games there is room for bigger cards.
 const BIG_CARD := 480.0
 const SMALL_CARD := 290.0
-const GAP := 56
-const TITLE_HEIGHT := 130.0
+const GAP := 44
+const TITLE_HEIGHT := 160.0
 const DOTS_HEIGHT := 64.0
 
 ## A finger that has moved this far sideways is swiping, not tapping (about 3 mm).

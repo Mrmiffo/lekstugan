@@ -6,12 +6,12 @@ extends Node
 
 const FOLDER := "res://core/audio/"
 const EFFECTS: Array[String] = [
-	"tap", "page", "pop", "click", "drop", "done", "fanfare", "whoosh", "sparkle", "stamp", "undo", "paper", "crumple",
+	"tap", "page", "pop", "click", "horn", "meow", "hiss", "drop", "done", "fanfare", "whoosh", "sparkle", "stamp", "undo", "paper", "crumple",
 	"egg_tap", "egg_crack", "plop", "rattle", "chop", "tick", "right", "oven_tick", "door", "pling", "cut", "bite", "slurp",
 ]
-const LOOPS: Array[String] = ["scribble", "pour", "powder", "stir", "roll", "bubble", "sizzle"]
+const LOOPS: Array[String] = ["scribble", "pour", "powder", "stir", "roll", "bubble", "sizzle", "siren"]
 const TUNES: Array[String] = ["meadow", "drawing", "kitchen", "letters", "words", "numbers", "sums",
-		"reading", "coloring", "puzzle"]
+		"reading", "coloring", "puzzle", "fire", "police"]
 
 ## The music stays far behind the sound effects.
 const MUSIC_VOLUME := 0.32

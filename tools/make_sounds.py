@@ -140,6 +140,35 @@ def room(x, seconds=.7, amount=.16, seed=1, loop=False):
     return dry + amount * wet
 
 
+def horn(hz, seconds):
+    t = time(seconds)
+    x = sum(np.sin(2 * np.pi * hz * k * n * t) / n ** 1.4 for k in (1, 1.26) for n in range(1, 6))
+    return x * np.minimum(t / .012, 1) * np.minimum((seconds - t) / .04, 1).clip(0)
+
+
+def meow():
+    """Mee-ow: the tone rises and falls, and the mouth opens and closes."""
+    seconds = .62
+    t = time(seconds)
+    u = t / seconds
+    phase = 2 * np.pi * np.cumsum(560 + 260 * np.sin(np.pi * u ** .7) - 150 * u) / SR
+    mouth = np.sin(np.pi * u ** .8)
+    x = np.sin(phase) + (.25 + .5 * mouth) * np.sin(2 * phase) + .45 * mouth * np.sin(3 * phase) + .15 * mouth * np.sin(4 * phase)
+    return x * np.minimum(t / .06, 1) * np.minimum((seconds - t) / .16, 1).clip(0)
+
+
+def siren():
+    """Two soft tones, like a toy. The loop is a whole number of turns."""
+    seconds = 1.6
+    n = int(seconds * SR)
+    u = np.arange(n) / n
+    high = 1 / (1 + np.exp(-24 * np.sin(2 * np.pi * u)))
+    hz = 440 + (587 - 440) * high
+    phase = np.cumsum(hz) / SR
+    phase = 2 * np.pi * phase * round(phase[-1]) / phase[-1]
+    return np.sin(phase) + .25 * np.sin(2 * phase) + .1 * np.sin(3 * phase)
+
+
 # --- effects: name -> (what it's for, how loud, how to make it) ---
 
 EFFECTS = {
@@ -163,6 +192,10 @@ EFFECTS = {
     "crumple": ("A drawing thrown away", .34, lambda r: grains(r, .55, 38, 1200, 6500)),
     # Puzzle
     "click": ("Two pieces fit together", .44, lambda r: mix((0, partials(620, .14, [(1, 1, .03), (2.6, .5, .015)], .001)), (.035, .7 * partials(930, .16, [(1, 1, .04), (2.4, .3, .015)], .001)), (0, .4 * noise(r, .03, 1500, 6000) * hit(.03, .006)))),
+    # City
+    "horn": ("Tapping the police car or the fire engine", .30, lambda r: mix((0, horn(392, .13)), (.17, horn(392, .24)))),
+    "meow": ("The cat", .34, lambda r: meow()),
+    "hiss": ("The fire goes out", .26, lambda r: noise(r, .9, 1500, 7000) * np.minimum(time(.9) / .05, 1) * np.exp(-time(.9) / .28)),
     # Kitchen
     "egg_tap": ("Tapping the egg", .38, lambda r: mix((0, .8 * noise(r, .04, 1500, 6000) * hit(.04, .006)), (0, slide(1250, 900, .05, .014)))),
     "egg_crack": ("The egg breaks", .46, lambda r: mix((0, grains(r, .22, 16, 1500, 7000)), (0, .7 * slide(1100, 700, .05, .015)))),
@@ -214,6 +247,7 @@ LOOPS = {
     "stir": ("Whisking, stirring, spreading", .22, lambda r: noise(r, 2, 350, 1900) * wave_of(2, 6, .85) + drops(r, 2, 14, 300, 600, .3)),
     "roll": ("The rolling pin", .28, lambda r: noise(r, 2, 180, 800) * wave_of(2, 9, .5)),
     "bubble": ("Boiling water", .24, lambda r: drops(r, 3, 95, 220, 620, .7) + .12 * noise(r, 3, 250, 1200)),
+    "siren": ("The police car and the fire engine", .12, lambda r: siren()),
     "sizzle": ("The frying pan", .18, lambda r: .3 * noise(r, 3, 3000, 9000) + crackle(r, 3, 160)),
 }
 
@@ -304,6 +338,24 @@ TUNES = {
          "B": "E5:1 A5:1 C6:1 A5:1  B5:1 G5:1 E5:2  A5:1 F5:1 C5:1 F5:1  E5:1 G5:1 C5:2  D5:1 F5:1 A5:1 F5:1  E5:1 A5:1 C6:2  B5:1 G5:1 D5:1 F5:1  E5:1 C5:2 -:1"},
         [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
         "", "-:.5 3:.5 5:.5 3:.5 -:.5 3:.5 5:.5 3:.5", "R:2 5:2", (marimba, pluck, bass), (.30, .14, .32), "w-----h-"),
+    "fire": Tune(
+        "The fire engine: brave and bouncy", 104, 4,
+        {"A": "C F C G Am F G C", "B": "F C G Am F C G C"},
+        {"A": "G5:.5 G5:.5 E5:.5 G5:.5 C6:1 G5:1  A5:.5 A5:.5 F5:.5 A5:.5 C6:2  G5:.5 E5:.5 C5:.5 E5:.5 G5:1 E5:1  D5:1 G5:1 B4:1 -:1 "
+              "C6:.5 C6:.5 A5:.5 C6:.5 E6:1 C6:1  A5:.5 C6:.5 A5:.5 F5:.5 C5:2  D5:.5 G5:.5 B5:.5 D6:.5 B5:1 G5:1  C6:2 -:2",
+         "B": "C6:1 A5:.5 F5:.5 A5:2  G5:1 E5:.5 C5:.5 E5:2  D5:.5 E5:.5 G5:1 B5:1 D6:1  C6:1 A5:1 E5:1 -:1 "
+              "F5:.5 A5:.5 C6:1 F6:1 C6:1  E6:1 C6:1 G5:2  B5:.5 A5:.5 G5:.5 F5:.5 D5:1 G5:1  C5:1 E5:1 C5:1 -:1"},
+        [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
+        "", "-:.5 3:.5 -:.5 5:.5 -:.5 8:.5 -:.5 5:.5", "R:1 5:1 R:1 5:1", (marimba, pluck, bass), (.30, .15, .32), "w-h-w-h-"),
+    "police": Tune(
+        "The police: tiptoeing after somebody", 108, 4,
+        {"A": "Am Am Dm Am F G Em Am", "B": "C G Am Em F C G Am"},
+        {"A": "A4:.5 -:.5 C5:.5 -:.5 E5:.5 -:.5 A5:1  G5:.5 -:.5 E5:.5 -:.5 C5:1 -:1  D5:.5 -:.5 F5:.5 -:.5 A5:.5 -:.5 D6:1  C6:1 A5:1 E5:1 -:1 "
+              "F5:.5 A5:.5 C6:1 A5:.5 F5:.5 C5:1  G5:.5 B5:.5 D6:1 B5:1 G5:1  E5:.5 G5:.5 B5:1 G5:1 E5:1  A5:2 -:2",
+         "B": "E5:.5 G5:.5 C6:1 G5:1 E5:1  D5:.5 G5:.5 B5:1 G5:1 D5:1  C5:.5 E5:.5 A5:1 E5:1 C5:1  B4:1 E5:1 G5:1 -:1 "
+              "A5:.5 C6:.5 F6:1 C6:1 A5:1  G5:.5 C6:.5 E6:1 C6:1 G5:1  B5:1 G5:1 D5:1 B4:1  A4:2 -:2"},
+        [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
+        "", "R:.5 -:.5 5:.5 -:.5 8:.5 -:.5 5:.5 -:.5", "R:1 -:1 5:1 -:1", (pluck, marimba, bass), (.30, .12, .34), "w--h--h-", .08),
 }
 
 

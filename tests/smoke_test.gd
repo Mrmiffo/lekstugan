@@ -1,7 +1,7 @@
 extends Node
 ## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
 ## Options after "--":
-##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
 ##   --shots=<folder>                save screenshots, and a recording of the sound
 
 const TIMEOUT := 50.0
@@ -101,6 +101,11 @@ func _ready() -> void:
 			await _test_puzzle(level)
 	if _part in ["all", "puzzle-own"]:
 		await _test_puzzle_own()
+	for level: String in CityGame.LEVELS:
+		if _part in ["all", "fire-" + level]:
+			await _test_fire(level)
+		if _part in ["all", "police-" + level]:
+			await _test_police(level)
 	if _part in ["all", "bites"]:
 		await _test_bites()
 	for recipe in CookRecipes.BAKE + CookRecipes.COOK:
@@ -185,22 +190,22 @@ func _test_menu() -> void:
 	await _wait(0.4)
 	await _shot("10-menu-many")
 	var first := _find("OpenSpel 1") as Control
-	var last := _find("OpenSpel 10") as Control
-	var next := _find("OpenSpel 11") as Control
+	var last := _find("OpenSpel 12") as Control
+	var next := _find("OpenSpel 13") as Control
 	var screen := get_tree().root.get_visible_rect()
 	_check(screen.encloses(first.get_global_rect()) and screen.encloses(last.get_global_rect()),
-			"ten games fit on a page")
-	_check(not (_find("OpenSpel 5") as Control).get_global_rect().intersects((_find("Mute") as Control).get_global_rect()),
+			"twelve games fit on a page")
+	_check(not (_find("OpenSpel 6") as Control).get_global_rect().intersects((_find("Mute") as Control).get_global_rect()),
 			"the mute button isn't on top of a game")
-	_check(not screen.intersects(next.get_global_rect()), "the eleventh is on the next page")
+	_check(not screen.intersects(next.get_global_rect()), "the thirteenth is on the next page")
 	# Starts and ends on the same card, which follows the finger.
 	await _swipe(first.get_global_rect().get_center(), first.get_global_rect().get_center() + Vector2(60, 0), 8, 0.2)
 	_check(_menu_page() == 1 and _find("Canvas") == null, "a small pull goes back and opens nothing")
 	await _swipe(last.get_global_rect().get_center(), last.get_global_rect().get_center() - Vector2(700, 0))
 	_check(_menu_page() == 2 and _find("Canvas") == null, "swiping on a card turns the page and opens nothing")
-	_check(screen.encloses(next.get_global_rect()), "the eleventh game is in view")
+	_check(screen.encloses(next.get_global_rect()), "the thirteenth game is in view")
 	await _shot("11-menu-page-2")
-	await _tap_node("OpenSpel 11")
+	await _tap_node("OpenSpel 13")
 	await _wait(0.4)
 	_check(_find("Canvas") != null, "a game on page 2 opens")
 	await _tap_node("Home")
@@ -1938,6 +1943,10 @@ func _place_group(board: PuzzleBoard, group: PuzzleGroup, to: Vector2) -> bool:
 		if grip != Vector2.INF:
 			break
 	if grip == Vector2.INF:
+		# Hidden under others: as if she had moved those away.
+		board._table.move_child(group, -1)
+		grip = _grip(board, group.pieces[0], group)
+	if grip == Vector2.INF:
 		return false
 	var from := board.global_position + grip
 	var move := to - group.position
@@ -1950,6 +1959,22 @@ func _place_group(board: PuzzleBoard, group: PuzzleGroup, to: Vector2) -> bool:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	return true
+
+
+## By chance a piece may already lie where one that fits it is going to be put, and then they rightly stick together.
+## Scatters them again until that isn't so for these pieces and places.
+func _avoid_chance(board: PuzzleBoard, pieces: Array[Vector2i], places: Array[Vector2]) -> void:
+	for tries in 500:
+		var is_clear := true
+		for piece in pieces:
+			for way in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var group := _group_of(board, piece.x + way.x, piece.y + way.y)
+				if group and places.any(func(place: Vector2) -> bool: return group.position.distance_to(place) < 90.0):
+					is_clear = false
+		if is_clear:
+			return
+		board._scatter()
+	_check(false, "find a layout without coincidences")
 
 
 func _group_of(board: PuzzleBoard, column: int, row: int) -> PuzzleGroup:
@@ -1988,6 +2013,9 @@ func _test_puzzle(level: Vector2i) -> void:
 			"and can be taken")
 	print("  a piece is %.1f x %.1f mm" % [board.cell.x / 16.1, board.cell.y / 16.1])
 
+	var aside := Vector2(150, 130)
+	_avoid_chance(board, [Vector2i(1, 1), Vector2i(2, 0), Vector2i(2, 1)],
+			[Vector2(12, 8), Vector2(-board.cell.x, 4), Vector2.ZERO, aside, aside + Vector2(0, 120)])
 	# A piece from the middle doesn't say that it's right.
 	var middle := _group_of(board, 1, 1)
 	await _place_group(board, middle, Vector2(12, 8))
@@ -2001,11 +2029,11 @@ func _test_puzzle(level: Vector2i) -> void:
 	_check(board.group_at(board.corner + edge.pieces[0].home) != edge, "and then it stays there")
 	# Two that belong together, away from their place.
 	var other := _group_of(board, 2, 1)
-	var aside := Vector2(150, 130)
 	await _place_group(board, middle, aside)
 	await _place_group(board, other, aside + Vector2(-20, 15))
 	var both := _group_of(board, 1, 1)
-	_check(both.pieces.size() == 2 and both.position.distance_to(aside) < 3.0 and not both.is_fixed, "two that belong together stick to each other")
+	_check(both.pieces.size() == 2 and both.position.distance_to(aside) < 3.0 and not both.is_fixed,
+			"two that belong together stick to each other (%d pieces at %s, wanted %s; the other at %s)" % [both.pieces.size(), both.position, aside, _group_of(board, 2, 1).position])
 	await _place_group(board, both, aside + Vector2(0, 120))
 	_check(both.pieces.size() == 2 and both.position.distance_to(aside + Vector2(0, 120)) < 3.0, "and are moved together")
 	await _shot("91-puzzle-%d-begun" % count)
@@ -2094,3 +2122,214 @@ func _test_puzzle_own() -> void:
 		await _tap_node("Back")
 		await _wait(0.3)
 	_check(PuzzleStore.chosen("source", "") == "drawing", "what she chose is remembered")
+
+
+# --- The city: fire engine and police car ---
+
+func _open_city(title: String, level: String) -> CityGame:
+	Nav.home()
+	await _wait(0.4)
+	await _tap_node("Open" + title)
+	await _wait(0.5)
+	if level == "small":
+		await _shot("100-city-levels-" + title.to_lower().validate_filename())
+	await _tap_node("Pick_" + level)
+	await _wait(0.4)
+	return get_tree().current_scene as CityGame
+
+
+func _city(game: CityGame, square: Vector2) -> Vector2:
+	return game.board.global_position + game.map.position + (square + Vector2.ONE * 0.5) * game.map.cell
+
+
+## Without lifting the finger, a square at a time.
+func _city_line(game: CityGame, squares: Array, lift := true, wobble := 0.0) -> void:
+	_touch(0, _city(game, Vector2(squares[0])), true)
+	await get_tree().process_frame
+	for square in squares:
+		var off := Vector2(randf_range(-wobble, wobble), randf_range(-wobble, wobble))
+		_drag(0, _city(game, Vector2(square) + off))
+		await get_tree().process_frame
+	if lift:
+		_touch(0, _city(game, Vector2(squares[-1])), false)
+		await get_tree().process_frame
+
+
+func _test_fire(level: String) -> void:
+	# A maze where everything can be reached in one way only.
+	for i in 60:
+		var map := CityMap.create(CityGame.LEVELS[level], false)
+		var streets := 0
+		for at in map.streets:
+			streets += map.neighbours(at).size()
+		if streets != (map.streets.size() - 1) * 2 or map.distances(map.streets.keys()[0]).size() != map.streets.size():
+			_check(false, "there's exactly one way to everything")
+		map.free()
+	var maker: CityGame = load("res://games/city/fire.gd").new()
+	maker.level = level
+	var began := Time.get_ticks_msec()
+	var shortest := 1000
+	var longest := 0
+	var fewest := 1000
+	for i in 60:
+		var map: CityMap = maker.make_map()
+		var way: Array[Vector2i] = map.way(maker._start, maker.goal)
+		shortest = mini(shortest, way.size())
+		longest = maxi(longest, way.size())
+		fewest = mini(fewest, maker.side_streets(map, way))
+		map.free()
+	print("  %.1f ms to make a city" % ((Time.get_ticks_msec() - began) / 60.0))
+	_check(shortest >= maker.FAR[level] - 8 and longest <= maker.FAR[level] + 8 and fewest >= 2,
+			"60 cities: the way is %d-%d squares, with at least %d side streets" % [shortest, longest, fewest])
+	maker.free()
+	var game := await _open_city("Brandkår", level)
+	var kinds := {}
+	for mission in CityGame.MISSIONS:
+		await _wait(0.3)
+		kinds[game.target_kind] = true
+		var map := game.map
+		var way := map.way(game._start, game.goal)
+		print("  %d x %d mm a square, %d squares to the %s" % [map.cell / 16.1, map.cell / 16.1, way.size(), game.target_kind])
+		_check(way.size() >= game.FAR[level] - 8 and way.size() <= game.FAR[level] + 8, "the target is a good way off")
+		_check(get_tree().root.get_visible_rect().encloses(Rect2(game.board.global_position + map.position, Vector2(map.squares) * map.cell)), "all of the city is in view")
+		if mission == 0:
+			await _shot("101-fire-" + level)
+			# Straight across the houses.
+			await _city_line(game, [Vector2(game._start), Vector2(game._start).lerp(Vector2(game.target_at), 0.5), game.target_at])
+			_check(game.route[-1] != game.goal, "straight across the houses doesn't lead there")
+			var honest := true
+			for i in range(1, game.route.size()):
+				honest = honest and map.neighbours(game.route[i - 1]).has(game.route[i])
+			_check(honest, "the route only follows the streets")
+			# From somewhere else.
+			var before: int = game.route.size()
+			await _city_line(game, way.slice(-3))
+			_check(game.route.size() == before and game._is_on, "and it can't be begun at the wrong end")
+			# Back to the engine.
+			await _city_line(game, map.way(game.route[-1], game._start))
+			_check(game.route.size() == 1, "drawing back takes the route away")
+			# Halfway, lift, and into a side street.
+			await _city_line(game, way.slice(0, way.size() / 2))
+			_check(game.route == way.slice(0, way.size() / 2), "the route follows her finger")
+			var side := Vector2i(-1, -1)
+			var corner := 0
+			for i in range(1, way.size() / 2 - 1):
+				for next in map.neighbours(way[i]):
+					if next not in way:
+						side = next
+						corner = i
+			if side.x >= 0:
+				await _city_line(game, [way[corner], side])
+				_check(game.route.size() == corner + 2 and game.route[-1] == side, "she can go on from anywhere on it")
+				await _shot("102-fire-side-" + level)
+				await _city_line(game, [side, way[corner]])
+			var size_before: int = game.route.size()
+			await _city_line(game, way.slice(size_before - 1), true, 0.25)
+		else:
+			# All in one go, a little sloppily.
+			await _city_line(game, way, true, 0.3)
+		_check(game.route == way, "the whole route: " + game.target_kind)
+		await _wait(0.5)
+		_check(game.car.position.distance_to(map.center(game._start)) > map.cell, "the engine drives by itself")
+		await _shot("103-fire-drives-" + level)
+		for i in 300:
+			if not game._is_driving:
+				break
+			await _wait(0.05)
+		_check(game.car.position.distance_to(map.center(game.goal)) < 2.0, "all the way there")
+		await _wait(1.3)
+		await _shot("104-fire-helps-%s-%s" % [level, game.target_kind])
+		for i in 100:
+			if game._done > mission:
+				break
+			await _wait(0.05)
+		_check(game._done == mission + 1, "a star")
+		await _shot("105-fire-helped-%s-%s" % [level, game.target_kind])
+		await _wait(1.8)
+	_check(kinds.size() == 2, "both a fire and a cat")
+	await _wait(0.8)
+	_check(_find("Again") != null and WritingProgress.is_finished("fire", level, false), "three missions, and it's done")
+	await _shot("106-city-end-" + level)
+	# Leaving while the engine drives.
+	await _tap_node("Again")
+	await _wait(0.4)
+	await _city_line(game, game.map.way(game._start, game.goal))
+	await _wait(0.2)
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.5)
+	_check(_find("Pick_small") != null, "back leads to the choice of cities")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.4)
+	_check(_find("OpenBrandkår") != null, "and then home")
+	_heard(["horn", "tick", "siren", "pour", "hiss", "meow", "done", "fanfare"])
+
+
+func _test_police(level: String) -> void:
+	var loops := 0
+	for i in 60:
+		var map := CityMap.create(CityGame.LEVELS[level], true, 0.25)
+		if map.distances(map.streets.keys()[0]).size() != map.streets.size():
+			_check(false, "everything can be reached")
+		for at in map.streets:
+			if map.neighbours(at).size() < 2:
+				_check(false, "no dead ends")
+			loops += map.neighbours(at).size() - 2
+		map.free()
+	_check(loops > 60 * 6, "an open city, with %d ways to turn" % (loops / 60))
+	var game := await _open_city("Polis", level)
+	var kinds := {}
+	for mission in CityGame.MISSIONS:
+		await _wait(0.3)
+		kinds[game.target_kind] = true
+		var map := game.map
+		var car := game.car
+		_check(game.runner.position.distance_to(car.position) > map.cell * 4, "the %s starts far away" % game.target_kind)
+		if mission == 0:
+			await _shot("110-police-" + level)
+			var stood := car.position
+			await _wait(1.2)
+			_check(car.position == stood and game.runner.position != map.center(game.runner.chosen_from), "the car waits for her")
+			_check(game._is_on, "but the thief moves")
+			# Along a way she draws, faster than the car.
+			var goal := car.to
+			for at in map.streets:
+				if map.distances(car.to)[at] == 6 and (at - game.runner.to).length() > 5.0:
+					goal = at
+			var way := map.way(car.to, goal)
+			await _city_line(game, way, false)
+			_check(car.rest()[-1] == goal, "the car is on its way to her finger")
+			var from := car.position
+			await _wait(0.2)
+			var moved := car.position.distance_to(from)
+			_check(moved < 540.0 * 0.32, "at its own speed (%d pixels in 0.2 s)" % moved)
+			await _shot("111-police-drives-" + level)
+			# Back again: it turns around at once.
+			if game._is_on and car.from != car.to:
+				var heading := car.to
+				var back := car.from
+				_drag(0, _city(game, Vector2(way[0])))
+				_touch(0, _city(game, Vector2(way[0])), false)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				_check(car.rest()[-1] == way[0], "and turns around when she does (from %s to %s)" % [heading, back])
+		# Now after the thief, with the finger on it all the time.
+		var time := Time.get_ticks_msec()
+		_touch(0, _city(game, Vector2(car.to)), true)
+		var on_street := true
+		while game._is_on and Time.get_ticks_msec() - time < 25000:
+			_drag(0, game.board.global_position + map.position + game.runner.position)
+			await get_tree().process_frame
+			on_street = on_street and map.streets.has(map.square_at(car.position)) and map.streets.has(map.square_at(game.runner.position))
+		_touch(0, Vector2(1200, 500), false)
+		_check(on_street, "both stay on the streets")
+		_check(not game._is_on, "the %s is caught after %.1f s" % [game.target_kind, (Time.get_ticks_msec() - time) / 1000.0])
+		await _wait(0.55)
+		await _shot("112-police-caught-%s-%s" % [level, game.target_kind])
+		await _wait(0.6)
+		_check(game._done == mission + 1, "a star")
+		await _wait(1.7)
+	_check(kinds.size() == 2, "both a robber and a racer")
+	await _wait(0.8)
+	_check(_find("Again") != null and WritingProgress.is_finished("police", level, false), "three missions, and it's done")
+	_check((_find("Next") != null) == (level != "large"), "a larger city, if there is one")
+	_heard(["siren", "right", "done", "fanfare"])

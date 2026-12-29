@@ -325,6 +325,75 @@ def writing():
         p('M20 84 L44 108 L10 118Z', '#ffe3c2'), p('M15 101 L27 113 L10 118Z', INK), k=3, folder='core/icons')
 
 
+def city():
+    """The city for the fire engine and the police car. Vehicles are seen from above and point to the right."""
+    put = dict(k=1.5, folder='games/city/art')
+    glass, tyre = '#bfe8ff', '#5a5270'
+
+    def tyres(*places):
+        return ''.join(r(x, y, 22, 10, 4, tyre) for x, y in places)
+
+    def look(x, y, apart=11):
+        """Eyes on the windscreen, looking ahead."""
+        return '<g class="face">' + ''.join(e(x, y + k * apart, 5.5, 5, INK, N) + e(x + 2, y + k * apart - 1.5, 1.9, 1.9, '#ffffff', N) for k in (-1, 1)) + '</g>'
+
+    art('fire_engine', tyres((22, 3), (102, 3), (22, 59), (102, 59)), r(6, 8, 100, 56, 9, '#f0485c'), r(92, 8, 50, 56, 14, '#f0485c'),
+        l('M16 27 L88 27 M16 45 L88 45', INK, 9), ''.join(l(f'M{x} 27 L{x} 45', INK, 8) for x in range(24, 88, 14)),
+        l('M16 27 L88 27 M16 45 L88 45', '#f3f0ff', 4), ''.join(l(f'M{x} 27 L{x} 45', '#f3f0ff', 3.5) for x in range(24, 88, 14)),
+        r(116, 15, 17, 42, 7, glass), look(124, 36), l('M12 14 L84 14 M12 58 L84 58', '#ffd23f', 4), w=148, h=72, **put)
+    checks = ''.join(r(28 + 12 * i, y, 12, 8, 0, '#2f7de8' if (i + k) % 2 else '#ffd23f', N) for i in range(5) for k, y in enumerate((10, 50)))
+    art('police_car', tyres((20, 2), (86, 2), (20, 56), (86, 56)), r(6, 7, 118, 54, 20, '#ffffff'), checks, l('M28 18 L88 18 M28 50 L88 50', INK, 2.5),
+        r(24, 20, 14, 28, 5, glass, line(INK, 4)), r(80, 17, 18, 34, 7, glass), look(89, 34, 9), l('M112 18 L116 22 M112 50 L116 46', '#ffd23f', 6), w=130, h=68, **put)
+    art('racer', tyres((20, 2), (86, 2), (20, 56), (86, 56)), p('M10 10 Q60 2 100 9 Q126 14 126 34 Q126 54 100 59 Q60 66 10 58Z', '#8a63e8'),
+        l('M12 29 L122 29 M12 39 L122 39', '#ffd23f', 6), r(2, 6, 14, 56, 6, '#ff8a1f'), r(30, 19, 14, 30, 5, glass, line(INK, 4)), r(74, 16, 20, 36, 8, glass), look(84, 34, 9), w=130, h=68, **put)
+
+    def robber(arms, mood):
+        shirt = r(40, 62, 48, 40, 14, '#fffdf8')
+        stripes = l('M44 74 L84 74 M44 86 L84 86', INK, 6)
+        return (r(44, 96, 16, 24, 7, '#5b7fc7') + r(68, 96, 16, 24, 7, '#5b7fc7') + arms + shirt + stripes
+                + e(64, 42, 25, 24, '#ffd9b8') + p('M38 36 Q40 10 64 10 Q88 10 90 36 Q64 26 38 36Z', '#4bb58a') + e(64, 9, 7, 6, '#4bb58a')
+                + '<g class="face">' + r(41, 35, 46, 14, 7, INK, N)
+                + ''.join(e(x, 42, 5, 5.2, '#ffffff', N) + e(x + 1.5, 42, 2.6, 3, INK, N) for x in (54, 74))
+                + (l('M56 56 Q64 62 72 56', INK, 3.5) if mood else l('M57 58 Q64 53 71 58', INK, 3.5)) + '</g>')
+    sack = p('M92 58 Q86 50 94 46 L108 46 Q114 50 108 58 Q126 72 120 94 Q114 106 98 104 Q80 102 80 84 Q80 66 92 58Z', '#d9a066') + p(star(100, 82, 13, 6), '#ffd23f', line(INK, 3))
+    arm = lambda d: l(d, INK, 17) + l(d, '#fffdf8', 9)
+    art('robber', arm('M46 72 L30 88') + sack, robber(arm('M82 72 L94 60'), True), **put)
+    art('robber_caught', robber(arm('M46 74 L24 48') + arm('M82 74 L104 48'), False), **put)
+    art('sack', p('M56 48 Q50 40 58 36 L72 36 Q78 40 72 48 Q90 62 84 84 Q78 96 62 94 Q44 92 44 74 Q44 56 56 48Z', '#d9a066'), p(star(64, 72, 13, 6), '#ffd23f', line(INK, 3)), **put)
+
+    def window(x, y, w=18, h=20):
+        return r(x, y, w, h, 3, '#ffe9a0', line(INK, 4)) + l(f'M{x + w / 2} {y + 2} L{x + w / 2} {y + h - 2}', INK, 2.5)
+    door = lambda x, y, c: r(x, y, 24, 120 - y, 5, c) + e(x + 18, (y + 122) / 2, 2.4, 2.4, INK, N)
+    art('house_1', r(20, 54, 88, 66, 5, '#ffe3a6'), p('M8 60 L60 14 Q64 10 68 14 L120 60 Q120 66 114 66 L14 66 Q8 66 8 60Z', '#ff8a5c'), door(52, 84, '#7cc6f5'), window(27, 78), window(83, 78), e(64, 44, 9, 9, '#ffe9a0', line(INK, 4)), **put)
+    art('house_2', r(22, 14, 84, 106, 7, '#a9c9f5'), r(15, 8, 98, 16, 6, '#7a93e0'), *[window(x, y, 16, 16) for x in (30, 56, 82) for y in (32, 58)], door(52, 86, '#ff8fab'), window(29, 88, 15, 16), window(84, 88, 15, 16), **put)
+    awning = ''.join(p(f'M{14 + 20 * i} 44 L{34 + 20 * i} 44 L{34 + 20 * i} 60 Q{24 + 20 * i} 72 {14 + 20 * i} 60Z', '#ff8fab' if i % 2 == 0 else '#fffdf8', line(INK, 4)) for i in range(5))
+    art('house_3', r(16, 18, 96, 102, 7, '#c9b6f2'), r(38, 6, 52, 24, 7, '#fffdf8'), p(HEART, '#ff5d8f', N).replace('<path', '<path transform="translate(54 8) scale(0.155)"'), awning, r(24, 78, 46, 28, 4, glass, line(INK, 4)), door(78, 78, '#ffd23f'), **put)
+    art('house_4', r(24, 48, 80, 72, 5, '#d9534f'), l('M27 52 L27 117 M101 52 L101 117', '#fffdf8', 6), p('M12 52 L36 18 L92 18 L116 52Z', '#5d6b8a'), r(80, 6, 16, 24, 3, '#c98a6b', line(INK, 5)), door(52, 82, '#fffdf8'), window(31, 66), window(79, 66), **put)
+    tree = lambda x, y, s, c: r(x - 6 * s, y + 18 * s, 12 * s, 32 * s, 4, '#b07b4f', line(INK, 5)) + blobs([(x, y - 16 * s, 24 * s), (x - 20 * s, y + 4 * s, 21 * s), (x + 20 * s, y + 4 * s, 21 * s), (x, y + 10 * s, 20 * s)], c, INK, 5)
+    art('park_1', tree(42, 48, 1, '#5cba48'), tree(90, 70, 0.85, '#7ccf5a'), **put)
+    art('park_2', e(64, 78, 52, 36, '#c9b48a'), e(64, 76, 42, 27, '#7cc6f5'), p('M50 70 Q48 56 60 56 Q72 56 70 68 L88 66 Q90 84 70 86 Q48 86 50 70Z', '#ffd23f', line(INK, 4)), p('M50 62 L40 66 L50 70Z', '#ff8a1f', line(INK, 3)), e(59, 64, 2.4, 2.8, INK, N), **put)
+    art('tree', r(54, 74, 20, 48, 6, '#b07b4f'), blobs([(64, 30, 27), (36, 50, 25), (92, 50, 25), (64, 64, 26)], '#5cba48', INK, 6), **put)
+    fur, inner = '#ff9f45', '#ffd9b8'
+    art('cat', p('M92 104 Q122 100 114 72 Q110 62 104 70 Q108 88 88 90Z', fur), e(64, 92, 32, 28, fur), e(64, 98, 17, 19, '#fff3e0', N), p('M34 44 L32 8 Q34 4 40 8 L58 24Z', fur), p('M94 44 L96 8 Q94 4 88 8 L70 24Z', fur),
+        e(64, 46, 36, 30, fur), l('M64 18 L64 28 M54 20 L56 28 M74 20 L72 28', '#e0702a', 5), e(50, 117, 10, 6, fur, line(INK, 4)), e(78, 117, 10, 6, fur, line(INK, 4)), face(64, 45, 1.25, 'open', '#ff7d6b'), l('M24 46 L38 49 M25 58 L38 56 M104 46 L90 49 M103 58 L90 56', INK, 2.5), **put)
+    art('flame', p('M64 6 Q74 30 92 46 Q112 68 104 92 Q96 122 64 122 Q32 122 24 92 Q18 70 36 52 Q40 66 48 66 Q46 34 64 6Z', '#ff7a2f'), p('M66 52 Q86 74 84 96 Q80 116 64 116 Q46 116 44 96 Q44 82 54 76 Q58 84 62 82 Q62 66 66 52Z', '#ffd23f', N), **put)
+    art('drop', p('M64 10 Q104 62 104 84 Q102 120 64 120 Q26 120 24 84 Q24 62 64 10Z', '#6fd0ff', line('#2b9fe6', 8)), k=0.4, folder='games/city/art')
+    art('puff', e(64, 64, 58, 58, '#ffffff', N), k=0.6, folder='games/city/art')
+    rungs = ''.join(l(f'M{x} 8 L{x} 32', INK, 9) + l(f'M{x} 8 L{x} 32', '#f3f0ff', 4) for x in range(16, 160, 18))
+    rail = 'M6 8 L154 8 M6 32 L154 32'
+    art('ladder', rungs, l(rail, INK, 11), l(rail, '#f3f0ff', 5), w=160, h=40, **put)
+
+    # For the menu: seen from the front.
+    def front(body, *more):
+        return (r(18, 96, 24, 26, 8, tyre) + r(86, 96, 24, 26, 8, tyre) + p('M26 58 Q28 22 42 22 L86 22 Q100 22 102 58Z', body) + p('M35 56 Q37 31 46 31 L82 31 Q91 31 93 56Z', glass)
+                + r(10, 54, 108, 54, 18, body) + ''.join(more) + face(64, 74, 1.35) + ''.join(e(x, 76, 10, 10, '#fff1a8') for x in (26, 102)))
+    lights = lambda c: r(46, 8, 16, 15, 5, c) + r(66, 8, 16, 15, 5, c)
+    art('fire', r(18, 100, 26, 22, 8, tyre), r(84, 100, 26, 22, 8, tyre), r(26, 8, 20, 14, 5, '#4a8df0'), r(82, 8, 20, 14, 5, '#4a8df0'), l('M54 6 L54 20 M74 6 L74 20 M54 12 L74 12', INK, 11), l('M54 6 L54 20 M74 6 L74 20 M54 12 L74 12', '#f3f0ff', 5),
+        r(14, 20, 100, 90, 15, '#f0485c'), r(24, 29, 80, 28, 8, glass), face(64, 75, 1.35), e(28, 78, 9, 9, '#fff1a8'), e(100, 78, 9, 9, '#fff1a8'), l('M22 101 L106 101', '#ffd23f', 6), k=3, folder='menu')
+    grid = ''.join(r(28 + 12 * i, y, 12, 6, 0, '#2f7de8' if (i + k) % 2 else '#ffd23f', N) for i in range(6) for k, y in enumerate((94, 100)))
+    art('police', lights('#4a8df0'), front('#ffffff', grid), k=3, folder='menu')
+
+
 def icons_and_stamps():
     teeth = [rotate(box(53, 6, 75, 40), 45 * i, origin=(64, 64)) for i in range(8)]
     wheel = unary_union([Point(64, 64).buffer(42, 24), *teeth]).buffer(-4).buffer(8).buffer(-4)
@@ -339,4 +408,5 @@ if __name__ == '__main__':
     kitchen()
     meadow()
     writing()
+    city()
     icons_and_stamps()
