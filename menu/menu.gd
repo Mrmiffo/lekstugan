@@ -1,10 +1,10 @@
 extends Control
 ## Start screen. Pages side by side: the meadow to play in is furthest to the left (page 0),
-## then the games in Games.LIST, up to 8 per page. She swipes between them.
+## then the games in Games.LIST, up to 10 per page. She swipes between them.
 ## In the meadow a swipe is wind instead, so a home button leads back.
 
 const MEADOW := 0
-const COLUMNS := 4
+const COLUMNS := 5
 const PER_PAGE := COLUMNS * 2
 ## With only one row of games there is room for bigger cards.
 const BIG_CARD := 480.0

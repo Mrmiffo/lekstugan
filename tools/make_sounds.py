@@ -161,6 +161,8 @@ EFFECTS = {
     "undo": ("Undo", .28, lambda r: notes("E5:.08 C5:.2", marimba)),
     "paper": ("A new page", .24, lambda r: noise(r, .34, 1800, 8000) * np.sin(np.pi * time(.34) / .34) * (.55 + .45 * np.sin(2 * np.pi * 17 * time(.34)))),
     "crumple": ("A drawing thrown away", .34, lambda r: grains(r, .55, 38, 1200, 6500)),
+    # Puzzle
+    "click": ("Two pieces fit together", .44, lambda r: mix((0, partials(620, .14, [(1, 1, .03), (2.6, .5, .015)], .001)), (.035, .7 * partials(930, .16, [(1, 1, .04), (2.4, .3, .015)], .001)), (0, .4 * noise(r, .03, 1500, 6000) * hit(.03, .006)))),
     # Kitchen
     "egg_tap": ("Tapping the egg", .38, lambda r: mix((0, .8 * noise(r, .04, 1500, 6000) * hit(.04, .006)), (0, slide(1250, 900, .05, .014)))),
     "egg_crack": ("The egg breaks", .46, lambda r: mix((0, grains(r, .22, 16, 1500, 7000)), (0, .7 * slide(1100, 700, .05, .015)))),
@@ -278,6 +280,30 @@ TUNES = {
          "B": "B5:1 D6:1 G5:2  A5:1 D6:1 F#5:2  G5:1 E5:1 B4:2  D5:1 F#5:1 B5:2  B5:1 D6:1 G6:1 D6:1  A5:1 F#5:1 D5:2  E5:1 A5:1 C#6:1 E6:1  D6:3 -:1"},
         [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
         "", "R:.5 5:.5 8:.5 5:.5 3:.5 5:.5 8:.5 5:.5", "R:2 5:2", (marimba, music_box, bass), (.28, .12, .30), "w---h---"),
+    "reading": Tune(
+        "Reading: light steps, looking around", 96, 4,
+        {"A": "G C G D Em C Am D", "B": "C G Am Em C G D G"},
+        {"A": "B4:.5 D5:.5 G5:1 D5:1 -:1  E5:.5 G5:.5 C6:1 G5:1 -:1  B5:1 A5:.5 G5:.5 D5:2  F#5:1 A5:1 D5:1 -:1 "
+              "E5:.5 G5:.5 B5:1 G5:1 E5:1  C6:1 G5:1 E5:2  A5:.5 G5:.5 E5:1 C5:1 E5:1  D5:3 -:1",
+         "B": "E5:1 G5:1 C6:1.5 B5:.5  D6:1 B5:1 G5:2  C6:1 A5:.5 E5:.5 A5:2  B5:1 G5:1 E5:2  "
+              "G5:.5 C6:.5 E6:1 C6:1 G5:1  B5:1 D6:1 B5:1 G5:1  A5:1 F#5:1 D5:1 F#5:1  G5:3 -:1"},
+        [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
+        "", "R:.5 5:.5 3:.5 5:.5 8:.5 5:.5 3:.5 5:.5", "R:1 -:1 5:1 -:1", (pluck, music_box, bass), (.30, .12, .30), "-h-h-h-h", .05),
+    "coloring": Tune(
+        "Colouring: soft and unhurried", 70, 4,
+        {"A": "D A Bm G D G Em A", "B": "G D Em Bm G A D D"},
+        {"A": "F#5:2 A5:2  E5:3 -:1  D5:1 F#5:1 B5:2  A5:1 G5:1 B4:2  A5:2 F#5:1 D5:1  G5:1 B5:1 D6:2  B5:1 G5:1 E5:2  C#5:1 E5:3",
+         "B": "B5:2 D6:1 B5:1  A5:1 F#5:1 D5:2  G5:1 B5:1 E5:2  F#5:3 -:1  B5:1 A5:1 G5:2  C#6:1 A5:1 E5:2  D5:1 F#5:1 A5:1 F#5:1  D5:3 -:1"},
+        [("A", ""), ("A", "A"), ("B", "B")],
+        "", "R:.5 5:.5 8:.5 5:.5 3:.5 5:.5 8:.5 5:.5", "R:2 5:2", (flute, pluck, bass), (.24, .16, .30)),
+    "puzzle": Tune(
+        "The puzzle: thinking, with a small smile", 84, 4,
+        {"A": "C G Am F C Em Dm G", "B": "Am Em F C Dm Am G C"},
+        {"A": "G5:1 E5:.5 G5:.5 C6:2  B5:1 G5:.5 B5:.5 D5:2  C6:1 A5:.5 C6:.5 E5:2  F5:1 A5:1 C5:1 -:1 "
+              "G5:1 E5:.5 G5:.5 C6:2  B5:1 G5:1 E5:2  F5:1 D5:.5 F5:.5 A5:2  G5:1 D5:1 B4:1 -:1",
+         "B": "E5:1 A5:1 C6:1 A5:1  B5:1 G5:1 E5:2  A5:1 F5:1 C5:1 F5:1  E5:1 G5:1 C5:2  D5:1 F5:1 A5:1 F5:1  E5:1 A5:1 C6:2  B5:1 G5:1 D5:1 F5:1  E5:1 C5:2 -:1"},
+        [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
+        "", "-:.5 3:.5 5:.5 3:.5 -:.5 3:.5 5:.5 3:.5", "R:2 5:2", (marimba, pluck, bass), (.30, .14, .32), "w-----h-"),
 }
 
 

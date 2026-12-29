@@ -1,7 +1,7 @@
 class_name WritingGame
 extends Control
-## What the writing games and the maths have in common: a page to choose from, with two levels,
-## a page to write on, and "again or the next one?" when she's done.
+## What the writing games, the reading and the maths have in common: a page to choose from, with two levels,
+## a page to write or play on, and "again or the next one?" when she's done.
 ## The games fill in the functions at the top.
 
 const HEADER := 150.0
@@ -14,6 +14,7 @@ const DONE := Color("dff3cf")
 ## With help, or on her own.
 var guided := true
 var item := ""
+## Only in the games where she writes.
 var pad: WritingPad
 
 var _game := ""
@@ -98,39 +99,15 @@ func pause(seconds: float) -> bool:
 func finish() -> void:
 	WritingProgress.finish(_game, item, guided)
 	Sounds.play("fanfare")
-	party(size * Vector2(0.55, 0.45))
+	Party.burst(self, size * Vector2(0.55, 0.45))
 	if await pause(1.9):
 		_show_end()
 
 
-func party(at: Vector2) -> void:
-	var bits := CPUParticles2D.new()
-	bits.position = at
-	bits.z_index = 60
-	bits.one_shot = true
-	bits.explosiveness = 0.95
-	bits.amount = 40
-	bits.lifetime = 1.1
-	bits.direction = Vector2.UP
-	bits.spread = 180.0
-	bits.gravity = Vector2(0, 900)
-	bits.initial_velocity_min = 350.0
-	bits.initial_velocity_max = 950.0
-	bits.texture = CookArt.texture("spark")
-	bits.scale_amount_min = 0.4
-	bits.scale_amount_max = 1.1
-	bits.angle_max = 360.0
-	bits.angular_velocity_min = -300.0
-	bits.angular_velocity_max = 300.0
-	bits.color = Color("ffd23f")
-	add_child(bits)
-	bits.emitting = true
-	bits.finished.connect(bits.queue_free)
-
-
 func _leave() -> void:
 	_round += 1
-	pad.clear()
+	if pad:
+		pad.clear()
 	_play.hide()
 	for page in [_picker, _end]:
 		if page:

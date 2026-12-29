@@ -1,7 +1,7 @@
 extends Node
 ## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
 ## Options after "--":
-##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
 ##   --shots=<folder>                save screenshots, and a recording of the sound
 
 const TIMEOUT := 50.0
@@ -42,6 +42,9 @@ func _ready() -> void:
 	WritingProgress.save_path = "user://test-writing-%s.cfg" % _part
 	DirAccess.remove_absolute(WritingProgress.save_path)
 	Meadow.save_path = "user://test-meadow-%s.cfg" % _part
+	StencilStore.folder = "user://test-stencils-" + _part
+	PuzzleStore.save_path = "user://test-puzzle-%s.cfg" % _part
+	_wipe_puzzles()
 	Meadow.reset()
 	if _part in ["all", "menu"]:
 		await _test_menu()
@@ -85,6 +88,19 @@ func _ready() -> void:
 	for i in TRACE_PARTS:
 		if _part in ["all", "trace-%d" % (i + 1)]:
 			await _test_all_letters(i)
+	if _part in ["all", "reading"]:
+		await _test_reading(true)
+	if _part in ["all", "reading-alone"]:
+		await _test_reading(false)
+	if _part in ["all", "coloring"]:
+		await _test_coloring()
+	if _part in ["all", "coloring-tools"]:
+		await _test_coloring_tools()
+	for level: Vector2i in [Vector2i(4, 3), Vector2i(6, 4), Vector2i(8, 5)]:
+		if _part in ["all", "puzzle-%d" % (level.x * level.y)]:
+			await _test_puzzle(level)
+	if _part in ["all", "puzzle-own"]:
+		await _test_puzzle_own()
 	if _part in ["all", "bites"]:
 		await _test_bites()
 	for recipe in CookRecipes.BAKE + CookRecipes.COOK:
@@ -98,6 +114,7 @@ func _ready() -> void:
 	DirAccess.remove_absolute(Settings.save_path)
 	DirAccess.remove_absolute(WritingProgress.save_path)
 	_wipe()
+	_wipe_puzzles()
 	if _recorder:
 		_recorder.set_recording_active(false)
 		_recorder.get_recording().save_to_wav(_shots.path_join("sound-%s.wav" % _part))
@@ -156,34 +173,34 @@ func _test_menu() -> void:
 	await _wait(0.3)
 	_check(not Sounds.muted and not AudioServer.is_bus_mute(0), "another tap turns the sound back on")
 
-	# Pretend there are eleven games.
+	# Pretend there are fourteen games.
 	var many: Array[Dictionary] = []
-	for i in 11:
+	for i in 14:
 		var game: Dictionary = Games.LIST[0].duplicate()
 		game["title"] = "Spel %d" % (i + 1)
-		game["color"] = Color.from_hsv(i / 11.0, 0.45, 1.0)
+		game["color"] = Color.from_hsv(i / 14.0, 0.45, 1.0)
 		many.append(game)
 	menu_script.games = many
 	Nav.home()
 	await _wait(0.4)
 	await _shot("10-menu-many")
 	var first := _find("OpenSpel 1") as Control
-	var last := _find("OpenSpel 8") as Control
-	var next := _find("OpenSpel 9") as Control
+	var last := _find("OpenSpel 10") as Control
+	var next := _find("OpenSpel 11") as Control
 	var screen := get_tree().root.get_visible_rect()
 	_check(screen.encloses(first.get_global_rect()) and screen.encloses(last.get_global_rect()),
-			"eight games fit on a page")
-	_check(not (_find("OpenSpel 4") as Control).get_global_rect().intersects((_find("Mute") as Control).get_global_rect()),
+			"ten games fit on a page")
+	_check(not (_find("OpenSpel 5") as Control).get_global_rect().intersects((_find("Mute") as Control).get_global_rect()),
 			"the mute button isn't on top of a game")
-	_check(not screen.intersects(next.get_global_rect()), "the ninth is on the next page")
+	_check(not screen.intersects(next.get_global_rect()), "the eleventh is on the next page")
 	# Starts and ends on the same card, which follows the finger.
 	await _swipe(first.get_global_rect().get_center(), first.get_global_rect().get_center() + Vector2(60, 0), 8, 0.2)
 	_check(_menu_page() == 1 and _find("Canvas") == null, "a small pull goes back and opens nothing")
 	await _swipe(last.get_global_rect().get_center(), last.get_global_rect().get_center() - Vector2(700, 0))
 	_check(_menu_page() == 2 and _find("Canvas") == null, "swiping on a card turns the page and opens nothing")
-	_check(screen.encloses(next.get_global_rect()), "the ninth game is in view")
+	_check(screen.encloses(next.get_global_rect()), "the eleventh game is in view")
 	await _shot("11-menu-page-2")
-	await _tap_node("OpenSpel 9")
+	await _tap_node("OpenSpel 11")
 	await _wait(0.4)
 	_check(_find("Canvas") != null, "a game on page 2 opens")
 	await _tap_node("Home")
@@ -306,13 +323,13 @@ func _test_capitals() -> void:
 				await _shot("35-soup-%d-capitals" % i)
 		await _tap_node("Home")
 		await _wait(0.2)
-	for game in ["Siffror", "Räkna", "Bokstäver", "Ord"]:
+	for game in ["Siffror", "Räkna", "Läsa", "Bokstäver", "Ord"]:
 		Nav.home()
 		await _wait(0.4)
 		await _tap_node("Open" + game)
 		await _wait(0.4)
 		_check_capitals(game)
-		(get_tree().current_scene as WritingGame).item = {"Siffror": "3", "Räkna": "times", "Bokstäver": "A", "Ord": "sol"}[game]
+		(get_tree().current_scene as WritingGame).item = {"Siffror": "3", "Räkna": "times", "Läsa": "long", "Bokstäver": "A", "Ord": "sol"}[game]
 		(get_tree().current_scene as WritingGame)._show_end()
 		await _wait(0.2)
 		_check_capitals(game + ", the end")
@@ -748,6 +765,8 @@ func _open_writing(title: String) -> WritingGame:
 	_check(game != null, title + " opens from the menu")
 	_dones_seen = _dones
 	_misses = 0
+	if game.pad == null:
+		return game
 	game.pad.letter_done.connect(func(_letter: String) -> void: _dones += 1)
 	game.pad.mistake.connect(func(_count: int) -> void: _misses += 1)
 	return game
@@ -1621,3 +1640,457 @@ func _shot(shot_name: String) -> void:
 func _wipe() -> void:
 	for id in DrawingStore.list():
 		DrawingStore.delete(id)
+
+
+func _wipe_puzzles() -> void:
+	for file in StencilStore.list():
+		DirAccess.remove_absolute(StencilStore.path(file))
+		DirAccess.remove_absolute(StencilStore.small_path(file))
+	DirAccess.remove_absolute(PuzzleStore.save_path)
+	PuzzleStore.save_path = PuzzleStore.save_path
+
+
+# --- Reading ---
+
+func _draw_line(path: Array[Vector2], finger := 0) -> void:
+	_touch(finger, path[0], true)
+	await _wait(0.03)
+	for i in range(1, path.size()):
+		for step in 8:
+			_drag(finger, path[i - 1].lerp(path[i], (step + 1) / 8.0))
+			await get_tree().process_frame
+	_touch(finger, path[-1], false)
+	await _wait(0.05)
+
+
+func _card(board: MatchBoard, word: String, is_picture: bool) -> Vector2:
+	for card in board.cards:
+		if card.word == word and card.is_picture == is_picture:
+			return card.get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _test_reading(guided: bool) -> void:
+	var script: GDScript = load("res://games/reading/reading.gd")
+	var words: Array[String] = script.words()
+	_check(words.size() >= 45 and words.all(func(word: String) -> bool: return ResourceLoader.exists(script.art_for(word))),
+			"all %d words have a picture" % words.size())
+	for level: String in script.LEVELS:
+		for i in 30:
+			var some: Array[String] = script.pick(level)
+			var letters := {}
+			for word in some:
+				letters[word[0]] = true
+			var different := some.duplicate()
+			different.sort()
+			_failures += 0 if some.size() == script.LEVELS[level][0] and different.all(func(word: String) -> bool: return different.count(word) == 1) else 1
+			if level == "short" and letters.size() < some.size():
+				_check(false, "short words begin with different letters: " + ", ".join(some))
+	var game := await _open_writing("Läsa")
+	await _shot("80-reading-levels")
+	await _tap_node("Guided" if guided else "Alone")
+	for level: String in script.LEVELS:
+		await _tap_node("Pick_" + level) if level == "short" else game.start(level)
+		for round_number in 3:
+			await _wait(0.2)
+			var board: MatchBoard = game.board
+			var count: int = script.LEVELS[level][0]
+			_check(board.cards.size() == count * 2, "%s %d has %d pairs" % [level, round_number + 1, count])
+			var screen := get_tree().root.get_visible_rect()
+			for card in board.cards:
+				if not screen.encloses(card.get_global_rect()):
+					_check(false, card.name + " is on the screen")
+				for other in board.cards:
+					if other != card and other.get_global_rect().intersects(card.get_global_rect()):
+						_check(false, "%s isn't on top of %s" % [card.name, other.name])
+			_check(board.cards.all(func(card: MatchBoard.Card) -> bool: return not card.is_picture or card.letter.visible == guided),
+					"first letters are " + ("shown" if guided else "hidden"))
+			var colors := {}
+			for card in board.cards:
+				colors[card.color] = card.word
+			_check(colors.size() == count and board.cards.all(func(card: MatchBoard.Card) -> bool: return colors[card.color] == card.word),
+					"every pair has its own colour")
+			var on_board: Array[String] = []
+			for card in board.cards:
+				if card.is_picture:
+					on_board.append(card.word)
+			if round_number == 0:
+				# To the wrong picture, to nothing, and to another word.
+				for i in 3:
+					await _draw_line([_card(board, on_board[0], false), _card(board, on_board[1], true)])
+				_check(board.cards.all(func(card: MatchBoard.Card) -> bool: return card.line == null), "a wrong picture doesn't count")
+				for card in board.cards:
+					if card.is_picture and card.word == on_board[0]:
+						_check(card.letter.visible, "after three mistakes the first letter is shown")
+				await _draw_line([_card(board, on_board[0], false), Vector2(1120, 1040)])
+				await _draw_line([_card(board, on_board[0], false), _card(board, on_board[1], false)])
+				_check(board.cards.all(func(card: MatchBoard.Card) -> bool: return card.line == null) and board._wrong.size() == 1,
+						"ending nowhere isn't a mistake")
+				await _wait(0.4)
+				_check(board._lines.get_child_count() == 0, "and the lines go away")
+			for i in on_board.size():
+				var from := _card(board, on_board[i], false)
+				var to := _card(board, on_board[i], true)
+				if i % 2:
+					# From the picture to the word, past all the others.
+					await _draw_line([to, Vector2(2200, 20), Vector2(1130, 1060), _card(board, on_board[0], true), Vector2(1120, 60), from])
+				else:
+					await _draw_line([from, Vector2(1100, 1000), Vector2(1150, 80), to])
+				if i == 2 and round_number == 0:
+					await _shot("81-reading-%s-%s" % [level, "guided" if guided else "alone"])
+			_check(board.cards.all(func(card: MatchBoard.Card) -> bool: return card.line != null), "all are matched: " + ", ".join(on_board))
+			if round_number < 2:
+				await _wait(1.6)
+		_check(WritingProgress.is_finished("reading", level, guided), level + " is finished")
+		await _wait(2.1)
+		_check(_find("Next") != null, "again or the next one")
+	_heard(["right", "undo", "done", "fanfare", "scribble"])
+
+
+# --- Colouring ---
+
+func _open_stencil(id: String) -> StencilCanvas:
+	Nav.home()
+	await _wait(0.4)
+	await _tap_node("OpenFärglägg")
+	await _wait(0.5)
+	await _tap_node("Stencil_" + id)
+	await _wait(0.4)
+	return _find("Canvas") as StencilCanvas
+
+
+## Along a line on the page.
+func _color_line(canvas: PaintCanvas, from: Vector2, to: Vector2, steps := 16) -> void:
+	_touch(0, _screen(canvas, from), true)
+	await get_tree().process_frame
+	for i in steps:
+		_drag(0, _screen(canvas, from.lerp(to, (i + 1.0) / steps)))
+		if i % 2:
+			await get_tree().process_frame
+	_touch(0, _screen(canvas, to), false)
+	await _wait(0.15)
+
+
+func _test_coloring() -> void:
+	_check(StencilData.ALL.size() == 20, "there are 20 stencils")
+	for stencil in StencilData.ALL:
+		var areas := StencilStore.art(stencil["id"], "areas").get_image()
+		var good: bool = areas.get_size() == PaintCanvas.PAGE_SIZE and stencil["colors"].size() <= 12
+		var seen := {}
+		for number: Array in stencil["numbers"]:
+			var area := areas.get_pixel(number[0], number[1]).r8
+			good = good and area > 0 and area < stencil["depths"].size() and number[2] <= stencil["colors"].size()
+			good = good and seen.get(area, number[2]) == number[2]
+			seen[area] = number[2]
+		_check(good and seen.size() == stencil["depths"].size() - 1, "%s: every area has a number" % stencil["id"])
+
+	Nav.home()
+	await _wait(0.4)
+	await _shot("82-menu")
+	await _tap_node("OpenFärglägg")
+	await _wait(0.5)
+	await _shot("83-stencils")
+	var screen := get_tree().root.get_visible_rect()
+	_check(StencilData.ALL.all(func(stencil: Dictionary) -> bool:
+		return screen.encloses((_find("Stencil_" + stencil["id"]) as Control).get_global_rect())), "all stencils can be seen")
+
+	var canvas := await _open_stencil("castle")
+	_check(canvas != null, "a stencil opens")
+	await _shot("84-stencil")
+	# The white tower to the left: x 304-480, y 420-848. The sky is to the left of it.
+	var tower := canvas.area_at(Vector2(330, 700))
+	var sky := canvas.area_at(Vector2(200, 500))
+	_check(tower != sky, "the tower and the sky are different areas")
+	await _tap_node("Color_9")
+	var red := Color(StencilStore.data("castle")["colors"][8])
+	await _color_line(canvas, Vector2(335, 480), Vector2(285, 560), 8)
+	_check(_alike(_pixel(canvas, 325, 490), red), "any colour can be used in any area")
+	_check(_pixel(canvas, 285, 556).is_equal_approx(Color.WHITE), "slipping over the edge doesn't colour the sky")
+	await _color_line(canvas, Vector2(320, 600), Vector2(294, 800), 20)
+	_check(_pixel(canvas, 290, 790).is_equal_approx(Color.WHITE), "not along the edge either")
+	_check(_alike(_pixel(canvas, 312, 780), red), "but the tower is coloured right up to it")
+	await _color_line(canvas, Vector2(335, 520), Vector2(120, 520))
+	_check(_alike(_pixel(canvas, 150, 520), red), "clearly going into the sky colours the sky")
+	_check(_pixel(canvas, 150, 420).is_equal_approx(Color.WHITE), "but only under the finger")
+	_check(_pixel(canvas, 640, 560).is_equal_approx(Color.WHITE), "and nothing is filled in by itself")
+	# Fast, all over the page, like in the games where that's enough.
+	await _color_line(canvas, Vector2(60, 60), Vector2(1380, 940), 10)
+	var colored := 0
+	for number: Array in StencilStore.data("castle")["numbers"]:
+		if not _pixel(canvas, number[0], number[1]).is_equal_approx(Color.WHITE):
+			colored += 1
+	_check(colored < 14, "swiping over the page doesn't colour everything (%d of %d)" % [colored, StencilStore.data("castle")["numbers"].size()])
+	await _shot("85-stencil-colored")
+
+	# All of an area can be reached.
+	await _tap_node("Back")
+	await _wait(0.3)
+	canvas = await _open_stencil("dragon")
+	await _tap_node("Size_2")
+	await _tap_node("Color_9")
+	for y in range(200, 560, 50):
+		await _color_line(canvas, Vector2(560, y), Vector2(900, y), 10)
+	await _shot("86-stencil-dragon")
+	# Saved when she leaves.
+	await _tap_node("Back")
+	await _wait(0.4)
+	_check(StencilStore.has("dragon") and StencilStore.has("castle"), "both are saved")
+	await _shot("87-stencils-begun")
+	canvas = await _open_stencil("castle")
+	_check(_alike(_pixel(canvas, 325, 490), red), "and she can go on with it")
+	_heard(["scribble"])
+
+
+func _test_coloring_tools() -> void:
+	var canvas := await _open_stencil("rocket")
+	_check((_find("Undo") as Button).disabled and (_find("Restart") as Button).disabled, "nothing to undo or start over yet")
+	await _tap_node("Back")
+	await _wait(0.3)
+	_check(not StencilStore.has("rocket"), "just looking doesn't save anything")
+	canvas = await _open_stencil("rocket")
+	await _tap_node("Color_1")
+	var night := Color(StencilStore.data("rocket")["colors"][0])
+	await _color_line(canvas, Vector2(400, 480), Vector2(400, 700))
+	_check(_alike(_pixel(canvas, 400, 600), night), "the night is coloured")
+	await _tap_node("Eraser")
+	await _color_line(canvas, Vector2(400, 480), Vector2(400, 560))
+	_check(_pixel(canvas, 400, 520).is_equal_approx(Color.WHITE) and _alike(_pixel(canvas, 400, 660), night), "the eraser erases")
+	await _tap_node("Undo")
+	await _wait(0.2)
+	_check(_alike(_pixel(canvas, 400, 520), night), "and that can be undone")
+	# White is a colour too, and hides the number.
+	await _tap_node("Color_6")
+	await _color_line(canvas, Vector2(700, 560), Vector2(760, 570))
+	_check(_pixel(canvas, 730, 565).r8 == 250, "white paint isn't bare paper")
+	await _shot("88-stencil-tools")
+
+	# Two fingers in different areas.
+	await _tap_node("Color_4")
+	_touch(0, _screen(canvas, Vector2(180, 380)), true)
+	_touch(1, _screen(canvas, Vector2(1240, 200)), true)
+	for i in 8:
+		_drag(0, _screen(canvas, Vector2(180 + i * 8, 380 + i * 5)))
+		_drag(1, _screen(canvas, Vector2(1240 - i * 8, 200 - i * 4)))
+		await get_tree().process_frame
+	_touch(0, _screen(canvas, Vector2(236, 415)), false)
+	_touch(1, _screen(canvas, Vector2(1184, 172)), false)
+	await _wait(0.2)
+	var red := Color(StencilStore.data("rocket")["colors"][3])
+	_check(_alike(_pixel(canvas, 210, 400), red) and _alike(_pixel(canvas, 1210, 185), red), "two fingers can colour at once")
+
+	# Starting over keeps the old one.
+	await _tap_node("Restart")
+	await _wait(0.2)
+	_check(_pixel(canvas, 400, 600).is_equal_approx(Color.WHITE), "starting over gives clean paper")
+	_check(StencilStore.list().size() == 1 and not StencilStore.has("rocket"), "the old one is put aside")
+	await _tap_node("Undo")
+	await _wait(0.2)
+	_check(_alike(_pixel(canvas, 400, 600), night) and StencilStore.has("rocket") and StencilStore.list().size() == 1, "undo brings it back")
+	await _tap_node("Restart")
+	await _wait(0.2)
+	await _tap_node("Color_4")
+	await _color_line(canvas, Vector2(400, 480), Vector2(400, 700))
+	get_tree().current_scene.notification(NOTIFICATION_APPLICATION_PAUSED)
+	_check(StencilStore.list().size() == 2, "pausing the app saves the new one, and the old one is still there")
+	await _tap_node("Done")
+	await _wait(0.4)
+	await _shot("89-stencil-done")
+	await _wait(1.9)
+	_check(_find("Stencil_rocket") != null, "when it's done she can choose another one")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.4)
+	_check(_find("OpenFärglägg") != null, "back leads home")
+	_heard(["fanfare", "paper", "undo"])
+
+
+# --- Puzzles ---
+
+func _open_puzzle(picture: String, count: int) -> PuzzleBoard:
+	Nav.home()
+	await _wait(0.4)
+	await _tap_node("OpenPussel")
+	await _wait(0.4)
+	await _tap_node("Pieces_%d" % count)
+	await _wait(0.1)
+	get_tree().current_scene._grid_box.ensure_control_visible(_find("Puzzle_" + picture.validate_node_name()))
+	await _wait(0.1)
+	await _tap_node("Puzzle_" + picture.validate_node_name())
+	await _wait(0.4)
+	return _find("Board") as PuzzleBoard
+
+
+## Where a piece can be taken: on the piece, and not under another one.
+func _grip(board: PuzzleBoard, piece: PuzzleGroup.PuzzlePiece, group: PuzzleGroup) -> Vector2:
+	var middle := board.corner + group.position + piece.home
+	for reach: float in [0.0, 0.2, 0.35, 0.45]:
+		for i in 12:
+			var at := middle + Vector2.from_angle(TAU * i / 12.0) * board.cell * reach
+			if board.group_at(at) == group and group.piece_at(at - board.corner):
+				return at
+	return Vector2.INF
+
+
+## Drags a group so that it ends up this far from its right place.
+func _place_group(board: PuzzleBoard, group: PuzzleGroup, to: Vector2) -> bool:
+	var grip := Vector2.INF
+	for piece in group.pieces:
+		grip = _grip(board, piece, group)
+		if grip != Vector2.INF:
+			break
+	if grip == Vector2.INF:
+		return false
+	var from := board.global_position + grip
+	var move := to - group.position
+	_touch(0, from, true)
+	await get_tree().process_frame
+	for i in 3:
+		_drag(0, from + move * (i + 1) / 3.0)
+		await get_tree().process_frame
+	_touch(0, from + move, false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return true
+
+
+func _group_of(board: PuzzleBoard, column: int, row: int) -> PuzzleGroup:
+	for group in board.groups:
+		for piece in group.pieces:
+			if piece.column == column and piece.row == row:
+				return group
+	return null
+
+
+func _test_puzzle(level: Vector2i) -> void:
+	var count := level.x * level.y
+	# The pieces cover the picture exactly, and are never the same.
+	var cell := Vector2(200, 180)
+	for i in 40:
+		var area := 0.0
+		for outline in PuzzleCut.cut(level.x, level.y, cell, i):
+			var sum := 0.0
+			for n in outline.size():
+				sum += outline[n].cross(outline[(n + 1) % outline.size()])
+			area += absf(sum) / 2.0
+			if Geometry2D.triangulate_polygon(outline).is_empty():
+				_check(false, "every piece can be drawn (seed %d)" % i)
+		if absf(area - cell.x * cell.y * count) > 1.0:
+			_check(false, "no gaps between the pieces (seed %d)" % i)
+	_check(PuzzleCut.cut(level.x, level.y, cell, 1) != PuzzleCut.cut(level.x, level.y, cell, 2), "the pieces are cut in new ways")
+
+	var picture: String = {12: "art:dragon", 24: "art:gran", 40: "art:trio"}[count]
+	var board := await _open_puzzle(picture, count)
+	_check(board != null and board.groups.size() == count, "%d pieces" % count)
+	await _shot("90-puzzle-%d" % count)
+	var inside := Rect2(Vector2.ZERO, board.size)
+	_check(board.groups.all(func(group: PuzzleGroup) -> bool: return inside.has_point(board.corner + group.position + group.pieces[0].home)),
+			"all pieces are on the table")
+	_check(board.groups.all(func(group: PuzzleGroup) -> bool: return _grip(board, group.pieces[0], group) != Vector2.INF),
+			"and can be taken")
+	print("  a piece is %.1f x %.1f mm" % [board.cell.x / 16.1, board.cell.y / 16.1])
+
+	# A piece from the middle doesn't say that it's right.
+	var middle := _group_of(board, 1, 1)
+	await _place_group(board, middle, Vector2(12, 8))
+	_check(not middle.is_fixed and middle.position.distance_to(Vector2(12, 8)) < 3.0, "a middle piece alone doesn't stick")
+	# A piece from the edge in the wrong place, then in the right one.
+	var edge := _group_of(board, 2, 0)
+	await _place_group(board, edge, Vector2(-board.cell.x, 4))
+	_check(not edge.is_fixed and edge.position != Vector2.ZERO, "an edge piece doesn't stick in the wrong place")
+	await _place_group(board, edge, Vector2(18, -14))
+	_check(edge.is_fixed and edge.position == Vector2.ZERO, "but it does in the right one")
+	_check(board.group_at(board.corner + edge.pieces[0].home) != edge, "and then it stays there")
+	# Two that belong together, away from their place.
+	var other := _group_of(board, 2, 1)
+	var aside := Vector2(150, 130)
+	await _place_group(board, middle, aside)
+	await _place_group(board, other, aside + Vector2(-20, 15))
+	var both := _group_of(board, 1, 1)
+	_check(both.pieces.size() == 2 and both.position.distance_to(aside) < 3.0 and not both.is_fixed, "two that belong together stick to each other")
+	await _place_group(board, both, aside + Vector2(0, 120))
+	_check(both.pieces.size() == 2 and both.position.distance_to(aside + Vector2(0, 120)) < 3.0, "and are moved together")
+	await _shot("91-puzzle-%d-begun" % count)
+
+	# Leaving and coming back.
+	var before := board.groups.size()
+	var seed_before := board.seed_number
+	await _tap_node("Lid")
+	await _wait(0.2)
+	await _shot("92-puzzle-lid")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.2)
+	_check(_find("Look") == null and _find("Board") != null, "back puts the lid away")
+	await _tap_node("Back")
+	await _wait(0.4)
+	await _shot("93-puzzle-picker")
+	board = await _open_puzzle(picture, count)
+	_check(board.groups.size() == before and board.seed_number == seed_before, "it goes on where she was")
+	_check(_group_of(board, 2, 0).is_fixed and _group_of(board, 1, 1).pieces.size() == 2, "with what was stuck together")
+
+	# The rest, each a little beside its place.
+	for tries in 4:
+		for row in level.y:
+			for column in level.x:
+				var group := _group_of(board, column, row)
+				if not group.is_fixed and not board.is_solved():
+					await _place_group(board, group, Vector2(randf_range(-20, 20), randf_range(-16, 16)))
+		if board.is_solved():
+			break
+	_check(board.is_solved() and board.groups.size() == 1, "it can be finished (%d left)" % board.groups.size())
+	await _wait(0.9)
+	await _shot("94-puzzle-%d-done" % count)
+	_check(PuzzleStore.is_finished(picture, count) and PuzzleStore.unfinished(picture, count).is_empty(), "that's remembered")
+	await _wait(2.2)
+	await _shot("95-puzzle-end")
+	await _tap_node("Again")
+	await _wait(0.4)
+	board = _find("Board") as PuzzleBoard
+	_check(board.groups.size() == count and board.seed_number != seed_before, "again gives new pieces")
+	_heard(["pop", "drop", "click", "fanfare"])
+
+
+func _test_puzzle_own() -> void:
+	Nav.home()
+	await _wait(0.4)
+	await _tap_node("OpenPussel")
+	await _wait(0.4)
+	await _tap_node("Source_stencil")
+	await _wait(0.2)
+	await _shot("96-puzzle-none")
+	await _tap_node("MakeOne")
+	await _wait(0.5)
+	_check(_find("Stencil_castle") != null, "without coloured pictures it leads to the colouring")
+	var canvas := await _open_stencil("castle")
+	await _tap_node("Color_10")
+	await _color_line(canvas, Vector2(720, 200), Vector2(720, 280))
+	await _tap_node("Restart")
+	await _wait(0.2)
+	await _tap_node("Color_6")
+	await _color_line(canvas, Vector2(720, 200), Vector2(720, 280))
+	await _tap_node("Back")
+	await _wait(0.3)
+	var paper := await _open_drawing_game()
+	await _tap_node("Tool_stamp")
+	await _tap_page(paper, Vector2(700, 500))
+	await _tap_node("Home")
+	await _wait(0.5)
+
+	await _tap_node("OpenPussel")
+	await _wait(0.4)
+	_check(PuzzleStore.pictures("stencil").size() == 2, "both coloured pictures can be chosen")
+	await _shot("97-puzzle-stencils")
+	var picture := StencilStore.load_picture("castle")
+	_check(_alike(picture.get_pixel(720, 240), Color(StencilStore.data("castle")["colors"][5])), "with her colours")
+	_check(picture.get_pixel(304, 700).get_luminance() < 0.4, "and the outlines")
+	_check(picture.get_pixel(StencilStore.data("castle")["numbers"][0][0], StencilStore.data("castle")["numbers"][0][1]).is_equal_approx(Color.WHITE), "but not the numbers")
+	for source: String in ["stencil", "drawing"]:
+		await _tap_node("Source_" + source)
+		await _wait(0.2)
+		var name_of := PuzzleStore.pictures(source)[0]
+		await _tap_node("Puzzle_" + name_of.validate_node_name())
+		await _wait(0.4)
+		var board := _find("Board") as PuzzleBoard
+		_check(board != null and board.groups.size() == 12, "a puzzle of her own: " + source)
+		await _shot("98-puzzle-own-" + source)
+		await _tap_node("Back")
+		await _wait(0.3)
+	_check(PuzzleStore.chosen("source", "") == "drawing", "what she chose is remembered")

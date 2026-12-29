@@ -6,11 +6,12 @@ extends Node
 
 const FOLDER := "res://core/audio/"
 const EFFECTS: Array[String] = [
-	"tap", "page", "pop", "drop", "done", "fanfare", "whoosh", "sparkle", "stamp", "undo", "paper", "crumple",
+	"tap", "page", "pop", "click", "drop", "done", "fanfare", "whoosh", "sparkle", "stamp", "undo", "paper", "crumple",
 	"egg_tap", "egg_crack", "plop", "rattle", "chop", "tick", "right", "oven_tick", "door", "pling", "cut", "bite", "slurp",
 ]
 const LOOPS: Array[String] = ["scribble", "pour", "powder", "stir", "roll", "bubble", "sizzle"]
-const TUNES: Array[String] = ["meadow", "drawing", "kitchen", "letters", "words", "numbers", "sums"]
+const TUNES: Array[String] = ["meadow", "drawing", "kitchen", "letters", "words", "numbers", "sums",
+		"reading", "coloring", "puzzle"]
 
 ## The music stays far behind the sound effects.
 const MUSIC_VOLUME := 0.32
@@ -20,7 +21,7 @@ const VOICES := 10
 const PAUSE := 40
 const PAUSES := {"whoosh": 280, "sparkle": 350}
 ## These come often, so their pitch varies a little each time.
-const VARIED := {"pop": 0.06, "chop": 0.08, "bite": 0.1, "egg_tap": 0.08, "plop": 0.08, "slurp": 0.08,
+const VARIED := {"pop": 0.06, "click": 0.05, "chop": 0.08, "bite": 0.1, "egg_tap": 0.08, "plop": 0.08, "slurp": 0.08,
 		"whoosh": 0.1, "stamp": 0.06, "cut": 0.08, "rattle": 0.08}
 
 ## Silences everything, also after a restart. How loud it is otherwise is up to the phone.

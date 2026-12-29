@@ -39,4 +39,22 @@ const LIST: Array[Dictionary] = [
 		"icon": "res://menu/sums.svg",
 		"color": Color("d3c2fb"),
 	},
+	{
+		"title": "Läsa",
+		"scene": "res://games/reading/reading.tscn",
+		"icon": "res://menu/reading.svg",
+		"color": Color("a8e6cf"),
+	},
+	{
+		"title": "Färglägg",
+		"scene": "res://games/coloring/coloring.tscn",
+		"icon": "res://menu/coloring.svg",
+		"color": Color("ffb3a7"),
+	},
+	{
+		"title": "Pussel",
+		"scene": "res://games/puzzle/puzzle.tscn",
+		"icon": "res://menu/puzzle.svg",
+		"color": Color("fff1a8"),
+	},
 ]

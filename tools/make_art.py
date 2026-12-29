@@ -310,6 +310,17 @@ def writing():
         return r(x, y, 54, 54, 14, fill) + l(d, INK, 15) + l(d, '#ffffff', 8)
     art('sums', sign(7, 9, '#ff8fab', 'M34 22 L34 50 M20 36 L48 36'), sign(67, 9, '#7cc6f5', 'M80 36 L108 36'),
         sign(7, 69, '#8fd672', 'M20 89 L48 89 M20 103 L48 103'), sign(67, 69, '#ffcf3a', 'M84 84 C89 77 103 79 102 87 C101 94 94 95 91 95 C97 95 105 98 104 104 C102 114 89 114 83 108'), k=3, folder='menu')
+    flower = blobs([(50 + 21 * math.cos(math.tau * i / 6), 56 + 21 * math.sin(math.tau * i / 6), 14.5) for i in range(6)], '#ffffff', INK, 6)
+    half = to_path(unary_union([Point(50 + 21 * math.cos(math.tau * i / 6), 56 + 21 * math.sin(math.tau * i / 6)).buffer(14.5, 24) for i in range(6)]).intersection(box(0, 0, 50, 128)))
+    art('coloring', r(6, 8, 98, 112, 16, '#fffdf8'), flower, p(half, '#ff8fc0', N), l(half, INK), e(50, 56, 14, 14, '#ffd23f'), l('M30 104 L70 104', '#cfc3e8', 6),
+        p('M112 38 L124 50 L84 102 L68 108 L70 92Z', '#4a8df0'), p('M70 92 L84 102 L68 108Z', '#ffe3c2', line(INK, 5)), k=3, folder='menu')
+    art('reading', r(4, 8, 76, 40, 12, '#fffdf8'), l('M16 40 L26 17 L36 40 M20 32 L32 32 M46 17 L46 40 M46 17 C60 16 60 28 47 28 C62 28 62 41 46 40', '#8a63e8', 5.5),
+        l('M42 58 C36 96 70 60 62 92 C60 100 66 102 72 100', INK, 15), l('M42 58 C36 96 70 60 62 92 C60 100 66 102 72 100', '#ff8fab', 8),
+        p(star(96, 92, 31, 16), '#ffd23f'), face(96, 90, 0.8), k=3, folder='menu')
+    knob = lambda x, y: Point(x, y).buffer(11, 24)
+    one = unary_union([box(10, 34, 62, 86), knob(68, 60), knob(36, 28)]).difference(knob(36, 82))
+    two = box(66, 56, 118, 108).difference(knob(70, 82)).union(knob(92, 50))
+    art('puzzle', p(to_path(one), '#ff8fab'), face(33, 54, 0.8), p(to_path(two), '#7cc6f5'), face(97, 80, 0.8, 'happy'), k=3, folder='menu')
     art('pencil', p('M94 10 Q100 4 108 11 L117 20 Q124 28 118 34 L108 44 L84 20Z', '#ff8fb0'), p('M84 20 L108 44 L44 108 L20 84Z', '#ffcf3a'), l('M96 32 L32 96', '#f0a81e', 5),
         p('M20 84 L44 108 L10 118Z', '#ffe3c2'), p('M15 101 L27 113 L10 118Z', INK), k=3, folder='core/icons')
 

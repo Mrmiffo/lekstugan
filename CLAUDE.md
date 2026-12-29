@@ -20,7 +20,8 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 ## Rules
 
 - Words the child sees are made with `GameLabel.create`, so that they follow the setting for capitals only.
-- Pictures come from `uv run tools/make_art.py` and sounds from `uv run tools/make_sounds.py`. Don't edit the finished files.
+- Pictures come from `uv run tools/make_art.py`, those for colouring and puzzles from `uv run tools/make_scenes.py`, and sounds from `uv run tools/make_sounds.py`. Don't edit the finished files.
+- All characters are our own. Don't draw anyone from films, series or games, also not something that is easily taken for them.
 - No faces on food that is cracked, chopped or eaten on screen. Packages, tools and bowls may have them.
 - Settings are for grown-ups, behind a multiplication or division that's asked every time.
 - Draw things once and move the nodes. Drawing many shapes again in every frame is slow on a phone.
@@ -37,9 +38,21 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 - After any change here, run all four `tests/judge*.gd`. `tests/people.gd` has digits the way different people write them:
   when somebody's digit isn't accepted, add its shape there first.
 
+## Colouring and puzzles
+
+- A scene in `make_scenes.py` is written once and gives the outlines, a map of the areas, where the numbers are, and the picture in colour for the puzzle.
+- The numbers are only a suggestion: any colour may be used anywhere, and nothing is ever filled in for her.
+  A stroke stays in the area where it began until the finger has clearly gone into another one (`stencil_canvas.gd`).
+- Bare paper is exactly white. White paint is `#fafafa`, so that the two can be told apart and paint hides the numbers.
+- When she starts a stencil over, the old picture is put aside and can still be a puzzle.
+- Puzzle pieces are cut from a seed, new every time. A piece only sticks to a piece that belongs beside it,
+  or, if it's from the edge, to its place at the edge. A middle piece that lies right alone must not say so.
+- 40 pieces are about 10 x 11 mm on her phone. Smaller than that is too small for a finger.
+- Puzzles are made from our pictures, her coloured ones and her drawings. No gallery permission.
+
 ## Testing
 
-`tests/run.sh <Godot console exe> [folder for screenshots]` runs everything, twelve parts at a time, in about two minutes.
+`tests/run.sh <Godot console exe> [folder for screenshots]` runs everything, twelve parts at a time, in a bit more than two minutes.
 Set `parts="menu soup"` to run only some. Look at the screenshots too: they have shown faults that the checks missed.
 
 ## Building
