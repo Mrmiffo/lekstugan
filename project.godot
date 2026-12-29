@@ -1,0 +1,45 @@
+config_version=5
+
+[application]
+
+config/name="Lekstugan"
+run/main_scene="res://menu/menu.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+config/quit_on_go_back=false
+boot_splash/bg_color=Color(1, 0.96, 0.87, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Settings="*res://core/settings.gd"
+Sounds="*res://core/sounds.gd"
+Nav="*res://core/nav.gd"
+Meadow="*res://core/meadow.gd"
+
+[display]
+
+; Designed 1:1 for the Huawei P20 Pro (2240x1080). The desktop window is half size.
+window/size/viewport_width=2240
+window/size/viewport_height=1080
+window/size/window_width_override=1120
+window/size/window_height_override=540
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[gui]
+
+; Round and friendly, and the letters look the way children learn to write them.
+theme/custom_font="res://core/fonts/fredoka.tres"
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(1, 0.96, 0.87, 1)

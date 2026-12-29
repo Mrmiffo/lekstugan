@@ -1,0 +1,1623 @@
+extends Node
+## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
+## Options after "--":
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --shots=<folder>                save screenshots, and a recording of the sound
+
+const TIMEOUT := 50.0
+const TRACE_PARTS := 6
+
+var _failures := 0
+var _shots := ""
+var _part := "all"
+var _recorder: AudioEffectRecord
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
+		if arg.begins_with("--part="):
+			_part = arg.trim_prefix("--part=")
+	if _shots:
+		_recorder = AudioEffectRecord.new()
+		AudioServer.add_bus_effect(0, _recorder)
+		_recorder.set_recording_active(true)
+	DrawingStore.folder = "user://test-drawings-" + _part
+	_wipe()
+	# Survive scene changes: this node moves to the root, next to the autoloads.
+	await get_tree().process_frame
+	reparent(get_tree().root)
+	get_tree().current_scene = null
+	get_tree().create_timer(TIMEOUT, true, false, true).timeout.connect(func() -> void:
+		print("SMOKE TEST: TIMED OUT")
+		get_tree().quit(1))
+	# The real mouse must not disturb the simulated fingers.
+	get_window().mouse_passthrough = true
+	# Don't touch her real settings or meadow.
+	Sounds.save_path = "user://test-sound-%s.cfg" % _part
+	Sounds.muted = false
+	Settings.save_path = "user://test-settings-%s.cfg" % _part
+	Settings.capitals = false
+	WritingProgress.save_path = "user://test-writing-%s.cfg" % _part
+	DirAccess.remove_absolute(WritingProgress.save_path)
+	Meadow.save_path = "user://test-meadow-%s.cfg" % _part
+	Meadow.reset()
+	if _part in ["all", "menu"]:
+		await _test_menu()
+	if _part in ["all", "settings"]:
+		await _test_settings()
+	if _part in ["all", "capitals"]:
+		await _test_capitals()
+	if _part in ["all", "meadow"]:
+		await _test_meadow()
+	if _part in ["all", "draw"]:
+		await _test_drawing()
+	if _part in ["all", "colors"]:
+		await _test_colors()
+	if _part in ["all", "gallery"]:
+		await _test_gallery()
+	if _part in ["all", "letters"]:
+		await _test_letters()
+	if _part in ["all", "letters-alone"]:
+		await _test_letters_alone()
+	if _part in ["all", "words"]:
+		await _test_words()
+	if _part in ["all", "words-alone"]:
+		await _test_words_alone()
+	if _part in ["all", "numbers"]:
+		await _test_numbers()
+	if _part in ["all", "numbers-alone"]:
+		await _test_numbers_alone()
+	if _part in ["all", "numbers-own"]:
+		await _test_numbers_own(true)
+	if _part in ["all", "half-done"]:
+		await _test_half_done()
+	if _part in ["all", "numbers-own-alone"]:
+		await _test_numbers_own(false)
+	if _part in ["all", "sums"]:
+		await _test_sums()
+	if _part in ["all", "sums-alone"]:
+		await _test_sums_alone()
+	for level in Sum.LEVELS:
+		if _part in ["all", "sums-" + level]:
+			await _test_sum_level(level)
+	for i in TRACE_PARTS:
+		if _part in ["all", "trace-%d" % (i + 1)]:
+			await _test_all_letters(i)
+	if _part in ["all", "bites"]:
+		await _test_bites()
+	for recipe in CookRecipes.BAKE + CookRecipes.COOK:
+		if _part in ["all", recipe["id"]]:
+			await _test_recipe(recipe)
+	for recipe in CookRecipes.BAKE + CookRecipes.COOK:
+		if _part in ["all", "clumsy-" + recipe["id"]]:
+			await _test_clumsy(recipe)
+	Meadow.reset()
+	DirAccess.remove_absolute(Sounds.save_path)
+	DirAccess.remove_absolute(Settings.save_path)
+	DirAccess.remove_absolute(WritingProgress.save_path)
+	_wipe()
+	if _recorder:
+		_recorder.set_recording_active(false)
+		_recorder.get_recording().save_to_wav(_shots.path_join("sound-%s.wav" % _part))
+	print("SMOKE TEST: ", "OK" if _failures == 0 else "%d FAILED" % _failures)
+	get_tree().quit(1 if _failures else 0)
+
+
+func _open_drawing_game(menu_shot := false) -> PaintCanvas:
+	Nav.home()
+	await _wait(0.4)
+	if menu_shot:
+		await _shot("1-menu")
+	await _tap_node("OpenRita")
+	await _wait(0.4)
+	var canvas := _find("Canvas") as PaintCanvas
+	_check(canvas != null, "drawing game opens from menu")
+	return canvas
+
+
+func _heard(sounds: Array) -> void:
+	var missing := sounds.filter(func(sound: String) -> bool: return Sounds.count.get(sound, 0) == 0)
+	_check(missing.is_empty(), "sounds are played" + ("" if missing.is_empty() else ", but not " + ", ".join(missing)))
+
+
+func _test_menu() -> void:
+	var menu_script: GDScript = load("res://menu/menu.gd")
+	Nav.home()
+	await _wait(0.4)
+	await _swipe(Vector2(1500, 500), Vector2(700, 520))
+	_check(_menu_page() == 1, "nothing after the last page")
+
+	var sun := _things(MeadowThing.Kind.SUN)[0]
+	_touch(0, Vector2(300, 900), true)
+	await _wait(0.4)
+	_check(sun.face._look.x < -0.5 and sun.face._look.y > 0.1, "the sun looks at her finger")
+	_touch(0, Vector2(300, 900), false)
+	_check(absf(sun.face.global_rotation) < 0.01 and absf(sun.node.rotation) > 0.01, "its face stays straight while it turns")
+
+	var mute := _find("Mute") as Control
+	var middle := mute.get_global_rect().get_center()
+	_check(get_tree().root.get_visible_rect().encloses(mute.get_global_rect()), "the mute button is in view")
+	await _swipe(middle, middle - Vector2(60, 0), 8, 0.2)
+	_check(not Sounds.muted, "a swipe over the mute button doesn't mute")
+	await _tap_node("Mute")
+	await _wait(0.3)
+	_check(Sounds.muted and AudioServer.is_bus_mute(0), "a tap mutes everything")
+	await _shot("9-muted")
+	# As after a restart.
+	AudioServer.set_bus_mute(0, false)
+	Sounds._load()
+	_check(AudioServer.is_bus_mute(0), "and it's remembered")
+	Nav.home()
+	await _wait(0.4)
+	_check((_find("Mute") as Button).icon.resource_path.ends_with("sound_off.svg"), "the button shows that it's muted")
+	await _tap_node("Mute")
+	await _wait(0.3)
+	_check(not Sounds.muted and not AudioServer.is_bus_mute(0), "another tap turns the sound back on")
+
+	# Pretend there are eleven games.
+	var many: Array[Dictionary] = []
+	for i in 11:
+		var game: Dictionary = Games.LIST[0].duplicate()
+		game["title"] = "Spel %d" % (i + 1)
+		game["color"] = Color.from_hsv(i / 11.0, 0.45, 1.0)
+		many.append(game)
+	menu_script.games = many
+	Nav.home()
+	await _wait(0.4)
+	await _shot("10-menu-many")
+	var first := _find("OpenSpel 1") as Control
+	var last := _find("OpenSpel 8") as Control
+	var next := _find("OpenSpel 9") as Control
+	var screen := get_tree().root.get_visible_rect()
+	_check(screen.encloses(first.get_global_rect()) and screen.encloses(last.get_global_rect()),
+			"eight games fit on a page")
+	_check(not (_find("OpenSpel 4") as Control).get_global_rect().intersects((_find("Mute") as Control).get_global_rect()),
+			"the mute button isn't on top of a game")
+	_check(not screen.intersects(next.get_global_rect()), "the ninth is on the next page")
+	# Starts and ends on the same card, which follows the finger.
+	await _swipe(first.get_global_rect().get_center(), first.get_global_rect().get_center() + Vector2(60, 0), 8, 0.2)
+	_check(_menu_page() == 1 and _find("Canvas") == null, "a small pull goes back and opens nothing")
+	await _swipe(last.get_global_rect().get_center(), last.get_global_rect().get_center() - Vector2(700, 0))
+	_check(_menu_page() == 2 and _find("Canvas") == null, "swiping on a card turns the page and opens nothing")
+	_check(screen.encloses(next.get_global_rect()), "the ninth game is in view")
+	await _shot("11-menu-page-2")
+	await _tap_node("OpenSpel 9")
+	await _wait(0.4)
+	_check(_find("Canvas") != null, "a game on page 2 opens")
+	await _tap_node("Home")
+	await _wait(0.4)
+	_check(_menu_page() == 2, "home leads back to page 2")
+	menu_script.games = Games.LIST
+	Nav.home()
+	await _wait(0.4)
+	_check(_menu_page() == 1, "a page that no longer exists falls back")
+
+
+func _type(number: int) -> void:
+	for digit in str(number):
+		await _tap_node("Key_" + digit)
+		await _wait(0.05)
+	await _tap_node("Key_ok")
+	await _wait(0.2)
+
+
+func _labels(from: Node = get_tree().current_scene) -> Array[Label]:
+	var found: Array[Label] = []
+	for child in from.get_children():
+		if child is Label and child.is_visible_in_tree() and child.text != "":
+			found.append(child)
+		found.append_array(_labels(child))
+	return found
+
+
+## Capitals are wider: they must still fit on the screen and beside each other.
+func _check_capitals(where: String) -> void:
+	var labels := _labels()
+	var screen := get_tree().root.get_visible_rect()
+	_check(not labels.is_empty() and labels.all(func(label: Label) -> bool: return label.uppercase),
+			"all words are in capitals: " + where)
+	for label in labels:
+		_check(screen.encloses(label.get_global_rect()), "%s fits: %s" % [label.text, where])
+		for other in labels:
+			if other != label and other.get_global_rect().grow(-2).intersects(label.get_global_rect().grow(-2)):
+				_check(false, "%s and %s overlap: %s" % [label.text, other.text, where])
+
+
+func _test_settings() -> void:
+	var script: GDScript = load("res://settings/settings.gd")
+	var good := true
+	for i in 2000:
+		var sum: Dictionary = script.make_sum()
+		var parts := (sum["question"] as String).split(" ")
+		var a := int(parts[0])
+		var b := int(parts[2])
+		good = good and sum["answer"] >= 10 and sum["answer"] <= 99 \
+				and (a * b == sum["answer"] if parts[1] == "×" else a == b * sum["answer"])
+	_check(good, "all sums are right and have answers with two digits")
+
+	Nav.home()
+	await _wait(0.4)
+	_check(_labels().all(func(label: Label) -> bool: return not label.uppercase), "small letters from the beginning")
+	await _tap_node("OpenSettings")
+	await _wait(0.4)
+	var page := get_tree().current_scene
+	_check(_find("Key_ok") != null and _find("Capitals") == null, "a sum comes first")
+	await _shot("30-sum")
+	var question: String = page._question
+	await _tap_node("Key_ok")
+	_check(page._question == question, "nothing happens without an answer")
+	await _type(page._answer + 1)
+	_check(_find("Capitals") == null and page._question != question, "a wrong answer gives another sum")
+	await _tap_node("Key_1")
+	await _tap_node("Key_erase")
+	await _type(page._answer)
+	_check(_find("Capitals") != null and _find("Key_ok") == null, "the right answer opens the settings")
+	await _shot("31-settings")
+	await _tap_node("Capitals")
+	await _wait(0.2)
+	_check(Settings.capitals and (_find("Capitals") as IconButton).selected
+			and not (_find("Mixed") as IconButton).selected, "capitals are chosen")
+	await _shot("32-settings-capitals")
+	# As after a restart.
+	var path := Settings.save_path
+	Settings.save_path = "user://test-settings-other.cfg"
+	Settings.capitals = false
+	DirAccess.remove_absolute(Settings.save_path)
+	Settings.save_path = path
+	Settings._load()
+	_check(Settings.capitals, "and remembered")
+
+	await _tap_node("Home")
+	await _wait(0.4)
+	_check_capitals("menu after choosing")
+	await _tap_node("OpenSettings")
+	await _wait(0.4)
+	_check(_find("Mixed") == null, "the sum is asked for every time")
+	await _type(get_tree().current_scene._answer)
+	await _tap_node("Mixed")
+	await _tap_node("Home")
+	await _wait(0.4)
+	_check(not Settings.capitals and _labels().all(func(label: Label) -> bool: return not label.uppercase),
+			"back to small letters")
+
+
+func _test_capitals() -> void:
+	Settings.capitals = true
+	Nav.home()
+	await _wait(0.4)
+	_check_capitals("menu")
+	await _shot("33-menu-capitals")
+	await _tap_node("OpenKöket")
+	await _wait(0.4)
+	_check_capitals("recipes")
+	await _shot("34-recipes-capitals")
+	# The first steps of all recipes, with all their words.
+	for recipe: Dictionary in CookRecipes.BAKE + CookRecipes.COOK:
+		await _tap_node("Cook_" + recipe["id"])
+		var kitchen := get_tree().current_scene
+		for i in recipe["steps"].size():
+			kitchen._index = i - 1
+			kitchen._next_step()
+			await _wait(1.8 if recipe["steps"][i]["do"] == "chop" else 0.5)
+			_check_capitals("%s %d" % [recipe["id"], i + 1])
+			if recipe["id"] == "soup" and i in [2, 5]:
+				await _shot("35-soup-%d-capitals" % i)
+		await _tap_node("Home")
+		await _wait(0.2)
+	for game in ["Siffror", "Räkna", "Bokstäver", "Ord"]:
+		Nav.home()
+		await _wait(0.4)
+		await _tap_node("Open" + game)
+		await _wait(0.4)
+		_check_capitals(game)
+		(get_tree().current_scene as WritingGame).item = {"Siffror": "3", "Räkna": "times", "Bokstäver": "A", "Ord": "sol"}[game]
+		(get_tree().current_scene as WritingGame)._show_end()
+		await _wait(0.2)
+		_check_capitals(game + ", the end")
+	var words := get_tree().current_scene as WritingGame
+	for word in words.items():
+		words.start(word)
+		words._word.text = word
+		await _wait(0.1)
+		_check_capitals("the word " + word)
+		if word == "stjärna":
+			_check(words._view(0).letters == "S", "the letters to write are capitals too")
+			await _shot("46-word-capitals")
+	Settings.capitals = false
+
+
+func _test_meadow() -> void:
+	Nav.home()
+	await _wait(0.4)
+	# On top of the card, and stop halfway for a picture.
+	_touch(0, Vector2(1100, 500), true)
+	for i in 10:
+		_drag(0, Vector2(1100 + i * 90, 500))
+		await get_tree().process_frame
+	await _shot("12-half-way")
+	_touch(0, Vector2(1910, 500), false)
+	await _wait(0.5)
+	var screen := get_tree().root.get_visible_rect()
+	_check(_menu_page() == 0 and _find("Canvas") == null, "swiping to the far left shows the meadow")
+	_check(not screen.intersects((_find("OpenRita") as Control).get_global_rect()), "only the meadow is in view")
+	_check(screen.encloses((_find("LeaveMeadow") as Control).get_global_rect()), "with a home button")
+	await _shot("13-meadow")
+
+	var cloud := _things(MeadowThing.Kind.CLOUD)[1]
+	var plants := _things(MeadowThing.Kind.PLANT)
+	var rooted: Array[Vector2] = []
+	for plant in plants:
+		rooted.append(plant.at)
+	var cloud_x := cloud.at.x
+	_touch(0, Vector2(500, 700), true)
+	var lean := 0.0
+	for i in 18:
+		_drag(0, Vector2(500 + i * 80, 700))
+		await _wait(0.02)
+		for plant in plants:
+			lean = maxf(lean, plant.bend)
+	await _shot("14-wind")
+	print("        %d frames per second" % Engine.get_frames_per_second())
+	_touch(0, Vector2(1860, 700), false)
+	# By the clock: the number of frames per second differs between screens.
+	var until := Time.get_ticks_msec() + 800
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		for plant in plants:
+			lean = maxf(lean, plant.bend)
+	_check(lean > 0.25 and lean < 0.95, "wind bends the flowers (%.2f)" % lean)
+	_check(cloud.at.x - cloud_x > 80.0, "wind moves the clouds (%d px)" % (cloud.at.x - cloud_x))
+	_check(_menu_page() == 0, "a swipe in the meadow doesn't turn the page")
+	var moved := false
+	for i in plants.size():
+		moved = moved or plants[i].at != rooted[i]
+	_check(not moved, "a swipe across flowers doesn't move them")
+	await _wait(2.5)
+	var left := 0.0
+	for plant in plants:
+		left = maxf(left, absf(plant.bend))
+	_check(left < 0.05, "the flowers settle again (%.3f)" % left)
+
+	# A flower from the front hill, let go high up in the sky.
+	var flower := plants[14 + 6]
+	var from := flower.node.position - Vector2(0, 120)
+	await _hold_and_move(from, Vector2(1000, 330), "15-holding")
+	_check(flower.at.distance_to(Vector2(1000, 330)) > 100.0 and absf(flower.at.x - 1000.0) < 40.0,
+			"a flower can be moved")
+	await _wait(1.0)
+	_check(not flower.falling and absf(flower.at.y - Meadow._back_hill(flower.at.x)) < 20.0,
+			"let go in the sky, it lands on the hill")
+	_check(flower.node.get_parent() == Meadow._back_plants and flower.node.z_index == 0,
+			"and stands behind the front hill")
+
+	await _hold_and_move(cloud.node.position, Vector2(1200, 900))
+	await _wait(1.5)
+	_check(absf(cloud.at.x - 1200.0) < 80.0 and cloud.at.y < 600.0, "a cloud can be moved, but stays in the sky")
+	var sun := _things(MeadowThing.Kind.SUN)[0]
+	await _hold_and_move(sun.node.position, Vector2(500, 300))
+	_check(sun.at.distance_to(Vector2(500, 300)) < 40.0, "the sun can be moved")
+	var fly := _things(MeadowThing.Kind.BUTTERFLY)[2]
+	await _hold_and_move(fly.node.position, Vector2(1600, 500))
+	_check(fly.node.position.distance_to(Vector2(1600, 410)) < 90.0,
+			"a butterfly flies on from where it's let go (%s)" % fly.node.position)
+	await _shot("16-rearranged")
+
+	# As if the app was closed and opened again.
+	var sun_place := sun.at
+	var flower_place := flower.at
+	Meadow.things.clear()
+	Meadow._size = Vector2.ZERO
+	Meadow._build()
+	await _wait(0.2)
+	plants = _things(MeadowThing.Kind.PLANT)
+	sun = _things(MeadowThing.Kind.SUN)[0]
+	_check(sun.at.distance_to(sun_place) < 2.0 and plants[14 + 6].at.distance_to(flower_place) < 2.0,
+			"her meadow is remembered after a restart")
+	await _shot("17-restarted")
+	var moves: int = Meadow._moves.size()
+	_check(moves >= 2, "the moves are remembered too")
+	Meadow.pick_up(sun)
+	Meadow.move(sun, Vector2(900, 200))
+	Meadow.drop(sun)
+	Meadow.pick_up(plants[3])
+	var plant_place: Vector2 = plants[3].at
+	Meadow.move(plants[3], plant_place + Vector2(300, 60))
+	Meadow.drop(plants[3])
+	await _tap_node("ResetMeadow")
+	await _wait(0.6)
+	_check(plants[3].at.distance_to(plant_place) < 2.0 and sun.at.distance_to(Vector2(900, 200)) < 2.0, "undo takes back the last move only")
+	await _tap_node("ResetMeadow")
+	await _wait(0.6)
+	_check(sun.at.distance_to(sun_place) < 2.0 and Meadow._moves.size() == moves, "and then the one before")
+
+	await _tap_node("LeaveMeadow")
+	await _wait(0.5)
+	_check(_menu_page() == 1, "the home button leads back to the games")
+	_check(sun.at.distance_to(Vector2(500, 300)) < 40.0, "what she moved stays moved")
+	await _swipe(Vector2(300, 500), Vector2(1200, 500))
+	_check(_menu_page() == 0, "and she can go back to the meadow")
+	_touch(0, sun.at, true)
+	await _wait(0.4)
+	_check(sun.held, "holding the sun")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.5)
+	_touch(0, sun.at, false)
+	_check(_menu_page() == 1 and not sun.held, "Android's back button leads back too, and lets go")
+
+	# Another screen size, while she holds something.
+	await _swipe(Vector2(300, 500), Vector2(1200, 500))
+	_touch(0, sun.at, true)
+	await _wait(0.4)
+	get_tree().root.size = Vector2i(1800, 1080)
+	await _wait(0.3)
+	var width := get_tree().root.get_visible_rect().size.x
+	var new_sun := _things(MeadowThing.Kind.SUN)[0]
+	_check(new_sun != sun and absf(new_sun.at.x / width - 500.0 / 2240.0) < 0.03,
+			"a new screen size keeps what she moved")
+	_touch(0, Vector2(500, 300), false)
+	var button := _find("ResetMeadow") as Control
+	_touch(0, button.get_global_rect().get_center(), true)
+	await _wait(1.8)
+	_touch(0, button.get_global_rect().get_center(), false)
+	await _wait(0.2)
+	new_sun = _things(MeadowThing.Kind.SUN)[0]
+	_check(absf(new_sun.at.x / width - 0.87) < 0.02 and not button.visible
+			and not FileAccess.file_exists(Meadow.save_path), "holding put-back restores the meadow")
+	await _tap_node("LeaveMeadow")
+	await _wait(0.5)
+	_check(_menu_page() == 1 and get_tree().root.get_visible_rect().encloses(
+			(_find("OpenRita") as Control).get_global_rect()), "and the menu fits")
+	await _tap_node("OpenRita")
+	await _wait(0.4)
+	_check(_find("Canvas") != null, "the game still opens with a tap")
+	_heard(["tap", "page", "pop", "drop", "whoosh", "sparkle"])
+	_check(Sounds.tune == "drawing", "the drawing game has its own tune")
+	await _wait(2.0)
+	_check(Sounds._music.playing and Sounds._music.stream.resource_path.ends_with("music_drawing.ogg")
+			and absf(Sounds._music.volume_linear - Sounds.MUSIC_VOLUME) < 0.01, "and it's playing softly")
+	# As when the phone rings.
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED)
+	_check(Sounds._music.stream_paused, "the music stops while the app is away")
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED)
+	_check(not Sounds._music.stream_paused, "and goes on after")
+
+
+## Bites all around the edge of the food: the plate must stay whole.
+func _test_bites() -> void:
+	for food: String in ["pizza", "cake", "muffins", "cookies"]:
+		var dish := CookDish.new()
+		dish.baked = 1.0
+		for i in 5:
+			dish.cookies.append({"art": "cookie_round", "at": Vector2((i - 2) * 250, (i % 2) * 260 - 130)})
+		var step: CookStep = load("res://games/cooking/steps/eat.gd").new()
+		step.dish = dish
+		step.options = {"do": "eat", "food": food}
+		var table := Node2D.new()
+		get_tree().root.add_child(table)
+		table.z_index = 90
+		table.add_child(step)
+		step.start()
+		# The plate as it is without any food.
+		step._food.hide()
+		await _wait(0.1)
+		await RenderingServer.frame_post_draw
+		var empty := get_tree().root.get_texture().get_image()
+		step._food.show()
+		await _wait(0.1)
+		await RenderingServer.frame_post_draw
+		var full := get_tree().root.get_texture().get_image()
+		for place in step._food.leftovers():
+			for way in 8:
+				dish.bites.append(place + Vector2.from_angle(TAU * way / 8.0) * 90.0)
+		dish.bites = dish.bites.filter(func(bite: Vector2) -> bool: return bite.x < 60.0)
+		step.show_bites()
+		await _wait(0.1)
+		await RenderingServer.frame_post_draw
+		var bitten := get_tree().root.get_texture().get_image()
+		await _shot("22-bites-" + food)
+		var spoiled := 0
+		var gone := 0
+		for x in range(200, 1800, 7):
+			for y in range(120, 1060, 7):
+				# Only the plate: the meadow behind it moves.
+				if ((Vector2(x, y) - step.MIDDLE) / Vector2(760, 420)).length() > 1.0:
+					continue
+				var now := bitten.get_pixel(x, y)
+				var bare := _alike(now, empty.get_pixel(x, y))
+				if not bare and not _alike(now, full.get_pixel(x, y)):
+					spoiled += 1
+				if bare and not _alike(full.get_pixel(x, y), now):
+					gone += 1
+		# Right at the edge of a bite the colours are mixed.
+		_check(gone > 300 and spoiled < gone * 0.12, "%s: bites take food only (%d places eaten, %d spoiled)" % [food, gone, spoiled])
+		table.queue_free()
+		await _wait(0.1)
+
+
+func _alike(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) < 0.06
+
+
+## Cooks a whole recipe by doing what the helping hand shows.
+func _test_recipe(recipe: Dictionary) -> void:
+	var id: String = recipe["id"]
+	Nav.home()
+	await _wait(0.4)
+	await _tap_node("OpenKöket")
+	await _wait(0.4)
+	if id == "cake":
+		await _shot("20-recipes")
+	await _tap_node("Cook_" + id)
+	var kitchen := get_tree().current_scene
+	Engine.time_scale = 4.0
+	var steps: Array = recipe["steps"]
+	for i in steps.size():
+		var name: String = "%s %d %s" % [id, i + 1, steps[i]["do"]]
+		while kitchen._changing:
+			await get_tree().process_frame
+		var step: CookStep = kitchen._step
+		var turns := 0
+		if i == 1 and id == "cake":
+			await _test_mistakes(kitchen)
+		var until := Time.get_ticks_msec() + 10000
+		while not step.is_done and turns < 40 and Time.get_ticks_msec() < until:
+			var path := step.hint()
+			if path.is_empty():
+				await _wait(0.1)
+				continue
+			turns += 1
+			if steps[i]["do"] == "oven" and turns == 2:
+				# Too cold.
+				await _follow(kitchen, [step._knob.place(100.0), step._knob.place(110.0)])
+				_check(step._phase == step.Phase.HEAT, "the wrong heat doesn't count")
+				path = step.hint()
+			await _follow(kitchen, path)
+			if turns == 3:
+				await _shot("%s-%d-%s" % [id, i + 1, steps[i]["do"]])
+		_check(step.is_done and kitchen._index == i, "%s (%d turns)" % [name, turns])
+		if not step.is_done:
+			await _shot("stuck-" + id)
+			break
+		await _wait(0.5)
+		await _shot("%s-%d-%s-done" % [id, i + 1, steps[i]["do"]])
+	Engine.time_scale = 1.0
+	await _wait(1.2)
+	_check(_find("CookAgain") != null, id + " is finished")
+	_check(Sounds.tune == "kitchen", "the kitchen has its own tune")
+	var baking := ["right", "tick", "door", "oven_tick", "pling", "bite"]
+	_heard(["done", "fanfare"] + {
+		"cake": ["egg_tap", "egg_crack", "plop", "powder", "pour", "stir", "sparkle"] + baking,
+		"muffins": ["egg_tap", "egg_crack", "plop", "powder", "pour", "stir"] + baking,
+		"cookies": ["egg_tap", "egg_crack", "plop", "powder", "stir", "roll", "cut"] + baking,
+		"pasta": ["right", "tick", "bubble", "rattle", "stir", "chop", "sizzle", "pour", "bite"],
+		"soup": ["right", "tick", "bubble", "rattle", "stir", "chop", "pour", "slurp"],
+		"pizza": ["plop", "powder", "pour", "stir", "roll", "chop", "pop"] + baking,
+	}[id])
+	for loop in Sounds.LOOPS:
+		if Sounds._loops[loop].playing:
+			_check(false, loop + " goes on after the cooking")
+	await _shot(id + "-end")
+	await _tap_node("CookAgain")
+	await _wait(0.8)
+	_check(kitchen._index == 0 and kitchen._dish.pans.size() <= 1 and kitchen._dish.toppings.is_empty(), "again starts over")
+	await _tap_node("Home")
+	await _wait(0.2)
+	_check(kitchen._step == null and (_find("Cook_" + id) as Control).is_visible_in_tree(), "home leads to the recipes")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.4)
+	_check(_find("OpenKöket") != null, "and back to the menu")
+
+
+func _test_mistakes(kitchen: Node) -> void:
+	var step: CookStep = kitchen._step
+	var item: Node2D = step._items[0]
+	var home := item.position
+	await _follow(kitchen, [home, home + Vector2(150, -250)])
+	await _wait(0.6)
+	_check(step._items.has(item) and item.position.distance_to(home) < 2.0, "dropped beside the bowl it goes back")
+	while kitchen._idle < 4.0:
+		await get_tree().process_frame
+	_check(kitchen._hand.visible, "the hand shows what to do")
+	await _shot("21-hand")
+
+
+## A child who does anything at all: nothing may crash or get stuck.
+func _test_clumsy(recipe: Dictionary) -> void:
+	seed(7)
+	Nav.home()
+	await _wait(0.4)
+	await _tap_node("OpenKöket")
+	await _wait(0.4)
+	var kitchen := get_tree().current_scene
+	Engine.time_scale = 4.0
+	kitchen._start(recipe)
+	var until := Time.get_ticks_msec() + 35000
+	var at_step := -1
+	var since := Time.get_ticks_msec()
+	var log := ""
+	while kitchen._end == null and Time.get_ticks_msec() < until:
+		if kitchen._index != at_step:
+			if at_step >= 0:
+				log += " %s %.1fs," % [recipe["steps"][at_step]["do"], (Time.get_ticks_msec() - since) / 1000.0]
+			at_step = kitchen._index
+			since = Time.get_ticks_msec()
+		if randf() < 0.45 and kitchen._step and not kitchen._changing:
+			var path: PackedVector2Array = kitchen._step.hint()
+			if not path.is_empty():
+				await _follow(kitchen, path)
+				continue
+		# Anywhere but the home button, sometimes with a second finger, not always let go in order.
+		var from := Vector2(randf_range(250, 2200), randf_range(200, 1060))
+		_touch(0, from, true)
+		if randf() < 0.4:
+			_touch(1, Vector2(randf_range(250, 2200), randf_range(200, 1060)), true)
+		for i in randi_range(0, 8):
+			_drag(0, from + Vector2.from_angle(randf() * TAU) * randf_range(0, 500))
+			_drag(1, from + Vector2.from_angle(randf() * TAU) * randf_range(0, 500))
+			await get_tree().process_frame
+		_touch(0, from, false)
+		_touch(1, from, false)
+		await _wait(0.03)
+	_check(kitchen._end != null, "%s gets done with clumsy fingers (step %d:%s)" % [recipe["id"], kitchen._index + 1, log])
+	# Leaving in the middle of things.
+	for i in 12:
+		kitchen._start((CookRecipes.BAKE + CookRecipes.COOK)[i % 6])
+		await _wait(randf_range(0.0, 1.5))
+		kitchen.go_back()
+		await get_tree().process_frame
+	_check(kitchen._step == null and kitchen._picker.visible, "leaving at any time is fine")
+	Engine.time_scale = 1.0
+
+
+func _follow(kitchen: Node, path: PackedVector2Array) -> void:
+	var stage: Vector2 = kitchen._stage.position
+	_touch(0, stage + path[0], true)
+	await _wait(0.03)
+	for i in range(1, 16):
+		_drag(0, stage + kitchen._along(path, i / 15.0) if path.size() > 1 else stage + path[0])
+		await _wait(0.015)
+	await _wait(0.05)
+	# Pouring takes a while.
+	if kitchen._step and kitchen._step.options["do"] == "pour":
+		await _wait(1.0)
+	_touch(0, stage + path[-1], false)
+	await _wait(0.08)
+
+
+# --- Writing ---
+
+## Moves a finger along a line on the paper, several steps in each frame.
+func _pen(pad: WritingPad, line: PackedVector2Array, lift := true) -> void:
+	var at := func(i: int) -> Vector2: return pad.global_position + pad.to_paper(line[i])
+	_touch(0, at.call(0), true)
+	for i in range(1, line.size()):
+		_drag(0, at.call(i))
+		if i % 4 == 0:
+			await get_tree().process_frame
+	if lift:
+		_touch(0, at.call(line.size() - 1), false)
+	await get_tree().process_frame
+
+
+## Follows the letter on the paper to its end, a stroke at a time.
+func _follow_letter(pad: WritingPad) -> void:
+	for i in 12:
+		await get_tree().process_frame
+		if pad.path().is_empty() or pad.busy or _dones > _dones_seen:
+			return
+		await _pen(pad, pad.path())
+
+
+## A stroke of a letter as written freehand: a little wavy.
+func _freehand(letter: String, stroke: int, at: Vector2) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	for part in LetterShapes.parts(letter):
+		if part.stroke == stroke:
+			line.append_array(part.points)
+	for i in line.size():
+		line[i] = line[i] * 0.95 + at + Vector2(sin(i * 0.15), cos(i * 0.11)) * 1.5
+	return line
+
+
+func _write_freehand(pad: WritingPad, letter: String, at: Vector2) -> void:
+	for stroke in LetterShapes.parts(letter)[-1].stroke + 1:
+		await _pen(pad, _freehand(letter, stroke, at))
+
+
+var _dones := 0
+var _dones_seen := 0
+var _misses := 0
+
+
+## Whether a letter has been finished since the last time this was asked.
+func _was_done(_pad: WritingPad) -> bool:
+	var done := _dones > _dones_seen
+	_dones_seen = _dones
+	return done
+
+
+func _open_writing(title: String) -> WritingGame:
+	Nav.home()
+	await _wait(0.4)
+	await _tap_node("Open" + title)
+	await _wait(0.4)
+	Input.use_accumulated_input = false
+	var game := get_tree().current_scene as WritingGame
+	_check(game != null, title + " opens from the menu")
+	_dones_seen = _dones
+	_misses = 0
+	game.pad.letter_done.connect(func(_letter: String) -> void: _dones += 1)
+	game.pad.mistake.connect(func(_count: int) -> void: _misses += 1)
+	return game
+
+
+func _check_picker(game: WritingGame) -> void:
+	var screen := get_tree().root.get_visible_rect().grow(-10)
+	var all := game.items().all(func(item: String) -> bool:
+		var tile := _find("Pick_" + item) as Control
+		return tile and screen.encloses(tile.get_global_rect()) and minf(tile.size.x, tile.size.y) > 140.0)
+	_check(all, "all %d tiles are in view and big enough" % game.items().size())
+
+
+func _test_letters() -> void:
+	var game := await _open_writing("Bokstäver")
+	_check_picker(game)
+	_check(game.guided, "starts with help")
+	await _shot("36-letters")
+	await _tap_node("Pick_A")
+	await _wait(2.6)
+	var pad := _find("Pad") as WritingPad
+	_check(pad._hand.visible, "the hand shows how")
+	await _shot("37-letter-help")
+	var line := pad.path()
+	await _pen(pad, PackedVector2Array([Vector2(8, 120), Vector2(30, 125), Vector2(60, 128)]))
+	_check(pad._progress == 0, "nothing happens outside the letter")
+	line.reverse()
+	await _pen(pad, line)
+	_check(pad._tries[0].left.size() == 2, "from the bottom up is fine too")
+	game.start("A")
+	await _wait(0.2)
+	line = pad.path()
+	await _pen(pad, line.slice(0, line.size() / 2))
+	_check(pad._progress > 10 and pad._ink.get_child_count() == 1, "half a stroke stays when she lifts the finger")
+	await _shot("38-letter-half")
+	await _pen(pad, line.slice(line.size() / 2 - 4))
+	_check(pad._tries[0].left.size() == 2, "and she can go on from there")
+	await _follow_letter(pad)
+	_check(_was_done(pad), "the capital letter is done")
+	await _wait(0.9)
+	_check(game._small and pad._tries[0].letter == "a", "now the small one")
+	# Both parts without lifting the finger.
+	line = pad.path()
+	await _pen(pad, line, false)
+	await get_tree().process_frame
+	for point in pad.path():
+		_drag(0, pad.global_position + pad.to_paper(point))
+		await get_tree().process_frame
+	_touch(0, Vector2(1200, 900), false)
+	_check(_was_done(pad), "the small letter is done in one go")
+	await _wait(0.5)
+	await _shot("39-letter-done")
+	await _wait(1.8)
+	_check(_find("Again") != null and _find("Next") != null, "again or the next one?")
+	await _shot("40-letters-end")
+	WritingProgress._file = null
+	_check(WritingProgress.is_finished("letters", "A", true) and not WritingProgress.is_finished("letters", "A", false),
+			"it's remembered, for this level")
+	await _tap_node("Next")
+	await _wait(0.3)
+	_check(game.item == "B" and pad.is_visible_in_tree(), "B is next")
+	await _tap_node("Home")
+	await _wait(0.2)
+	_check(_find("Pick_B") != null, "home goes to the letters first")
+	_heard(["tap", "right", "done", "fanfare", "scribble"])
+	_check(Sounds.tune == "letters", "it has its own tune")
+
+
+func _test_letters_alone() -> void:
+	var game := await _open_writing("Bokstäver")
+	var pad := _find("Pad") as WritingPad
+	await _tap_node("Alone")
+	await _tap_node("Pick_H")
+	await _wait(3.0)
+	_check(not pad.is_helping() and not pad._hand.visible, "no help on her own")
+	var up := _freehand("H", 0, Vector2(40, 3))
+	await _pen(pad, up)
+	_check(pad._tries[0].left.size() == 2 and pad.mistakes == 0, "a good stroke is accepted")
+	var zigzag := PackedVector2Array()
+	for i in 30:
+		zigzag.append(Vector2(90 + (i % 2) * 60, 5 + i * 3))
+	for i in 2:
+		await _pen(pad, zigzag)
+		await _wait(0.6)
+	_check(pad.mistakes == 2 and not pad.is_helping(), "no help after two mistakes")
+	await _pen(pad, zigzag)
+	_check(pad.mistakes == 3 and pad.is_helping(), "help comes after three")
+	await _wait(1.6)
+	_check(pad._hand.visible, "with the hand")
+	await _shot("41-letter-mistake")
+	_check(absf(pad.path()[0].x - pad._left) < 8.0 and pad.strokes().is_empty(), "from the beginning, in its usual place")
+	await _pen(pad, pad.path())
+	_check(not pad.is_helping() and pad._tries[0].left.size() == 2, "then she's on her own again")
+	for i in [1, 2]:
+		await _pen(pad, _freehand("H", i, Vector2(pad._left, 0)))
+	_check(_was_done(pad), "the letter is done")
+	await _wait(0.9)
+	await _pen(pad, PackedVector2Array([Vector2(200, 60), Vector2(202, 61)]))
+	_misses = 0
+	_check(pad.mistakes == 0, "a small touch isn't a mistake")
+	await _write_freehand(pad, "h", Vector2(170, 2))
+	_check(_was_done(pad), "the small one is done too")
+	await _wait(0.4)
+	await _shot("42-letter-alone")
+	# Leaving in the middle of the party.
+	await _tap_node("Home")
+	await _wait(2.0)
+	_check(_find("Pick_H") != null and _find("Again") == null, "home during the party stays at the letters")
+	await _shot("43-letters-prizes")
+	game = await _open_writing("Bokstäver")
+	_check(not game.guided, "the level is remembered")
+	_heard(["tap", "right", "done", "fanfare", "undo", "scribble"])
+
+
+## Every letter in both levels, as she would do it.
+func _test_all_letters(share: int) -> void:
+	var game := await _open_writing("Bokstäver")
+	var pad := _find("Pad") as WritingPad
+	for level in [true, false]:
+		game.guided = level
+		for i in range(share, LetterShapes.ALPHABET.length(), TRACE_PARTS):
+			var letter := LetterShapes.ALPHABET[i]
+			game.start(letter)
+			await _wait(0.1)
+			var ends := pad.paper_width()
+			_check(pad._left > 5.0 and pad._left + LetterShapes.width(letter) + 46.0 + LetterShapes.width(letter.to_lower()) < ends - 5.0,
+					letter + " fits on the paper")
+			for small in [false, true]:
+				if small:
+					await _wait(0.8)
+				var written := letter.to_lower() if small else letter
+				if level:
+					var place: Transform2D = pad._tries[0].pose
+					var number: int = pad._count
+					await _follow_letter(pad)
+					# The guide mustn't move under her finger, so what's written is the letter itself.
+					var written_length := 0.0
+					for ink: Line2D in pad._ink.get_children():
+						if ink.get_meta("letter") == number:
+							written_length += LetterShapes.length_of(ink.points) / pad.unit()
+					var length := 0.0
+					for part in LetterShapes.parts(written):
+						length += LetterShapes.length_of(place * part.points)
+					_check(absf(written_length - length) < 12.0 + 0.06 * length, "%s keeps its shape (%d of %d)" % [written, written_length, length])
+				else:
+					await _write_freehand(pad, written, pad._tries[0].pose.origin + Vector2(4, 2))
+				_check(_was_done(pad) and _misses == 0, "%s %s" % [written, "with help" if level else "on her own"])
+			if letter in ["M", "Å", "G", "Q", "Y", "B"]:
+				await _shot("44-letter-%d-%s" % [i, "guided" if level else "alone"])
+
+
+func _test_words() -> void:
+	var game := await _open_writing("Ord")
+	_check_picker(game)
+	_check(game.items().all(func(word: String) -> bool:
+		return Array(word.split("")).all(func(letter: String) -> bool: return LetterShapes.has(letter) and LetterShapes.has(letter.to_upper()))),
+			"all letters of all words can be written")
+	await _shot("45-words")
+	await _tap_node("Pick_sol")
+	await _wait(0.4)
+	var pad := _find("Pad") as WritingPad
+	_check(game._view(0).letters == "s" and game._view(2).letters == "l", "the letters are shown")
+	await _shot("47-word-help")
+	for i in 3:
+		await _follow_letter(pad)
+		_check(_was_done(pad) and not game._view(i).ink.is_empty(), "letter %d is in its box" % (i + 1))
+		await _wait(0.8 if i < 2 else 0.3)
+	_check(game._word.text == "Sol", "the whole word is shown")
+	await _shot("48-word-done")
+	await _wait(2.0)
+	await _tap_node("Next")
+	await _wait(0.3)
+	_check(game.item == "bil", "the next word")
+	_check(Sounds.tune == "words", "it has its own tune")
+
+
+func _test_words_alone() -> void:
+	var game := await _open_writing("Ord")
+	var pad := _find("Pad") as WritingPad
+	await _tap_node("Alone")
+	await _tap_node("Pick_lök")
+	await _wait(0.4)
+	_check(game._view(0).letters == "" and not pad.is_helping(), "no letters are shown on her own")
+	var middle := pad._left
+	var wrong := _freehand("o", 0, Vector2(middle, 0))
+	await _pen(pad, wrong)
+	_check(game._view(0).letters == "l" and not pad.is_helping(), "after a mistake the letter is shown in its box")
+	await _wait(0.6)
+	await _shot("49-word-mistake")
+	await _pen(pad, wrong)
+	await _wait(0.6)
+	await _pen(pad, wrong)
+	_check(pad.is_helping(), "after three she sees how to write it")
+	await _follow_letter(pad)
+	await _wait(0.8)
+	_misses = 0
+	await _write_freehand(pad, "Ö", Vector2(middle - 10, 0))
+	_check(_was_done(pad) and _misses == 0, "a capital letter is fine too")
+	await _wait(0.8)
+	await _write_freehand(pad, "k", Vector2(middle, 0))
+	await _wait(0.4)
+	await _shot("50-word-alone")
+	_check(game._word.text == "Lök", "the word is done")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.3)
+	_check(_find("Pick_lök") != null, "the back button goes to the words")
+	_check(WritingProgress.is_finished("words", "lök", false), "it's remembered")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.4)
+	_check(_find("OpenOrd") != null, "and then to the menu")
+	_check(Sounds.tune == "meadow", "with the menu's tune")
+
+
+func _test_numbers() -> void:
+	var game := await _open_writing("Siffror")
+	_check_picker(game)
+	await _shot("60-numbers")
+	await _tap_node("Pick_4")
+	await _wait(2.2)
+	var pad := _find("Pad") as WritingPad
+	_check(pad._hand.visible and game._things.count == 4, "the hand shows how, beside four things")
+	await _shot("61-number-help")
+	for i in 3:
+		await _follow_letter(pad)
+		_check(_was_done(pad), "the digit is done, time %d" % (i + 1))
+		await _wait(0.7 if i < 2 else 0.3)
+	await _shot("62-number-done")
+	await _wait(1.9)
+	await _tap_node("Next")
+	await _wait(0.3)
+	_check(game.item == "5", "5 is next")
+	_check(WritingProgress.is_finished("numbers", "4", true), "it's remembered")
+	_check(Sounds.tune == "numbers", "it has its own tune")
+	for digit in LetterShapes.DIGITS:
+		game.start(digit)
+		await _wait(0.1)
+		_check(pad._left > 5.0 and pad._left + 3 * LetterShapes.width(digit) + 56.0 < pad.paper_width() - 5.0, digit + " fits three times")
+		await _follow_letter(pad)
+		_check(_was_done(pad), digit + " with help")
+	game.start("9")
+	await _wait(0.1)
+	await _shot("63-number-nine")
+
+
+func _test_numbers_own(level: bool) -> void:
+	var game := await _open_writing("Siffror")
+	var pad := _find("Pad") as WritingPad
+	# Other people's digits, small and low on the paper, without following the guide.
+	game.guided = level
+	for digit: String in People.DIGITS:
+		for shape: String in People.DIGITS[digit]:
+			game.start(digit)
+			await _wait(0.1)
+			var last := -1
+			var strokes: Array[PackedVector2Array] = []
+			for part in LetterShapes._read(shape):
+				if part.stroke != last:
+					strokes.append(PackedVector2Array())
+				last = part.stroke
+				strokes[-1].append_array(part.points)
+			for stroke in strokes:
+				await _pen(pad, Transform2D(0.0, Vector2.ONE * 0.6, 0.0, Vector2(pad._left + 25, 55)) * stroke)
+			if digit == "5" and shape == People.DIGITS["5"][1]:
+				await _shot("63-number-own-%s" % ("guided" if level else "alone"))
+			await _wait_for(pad)
+			_check(_was_done(pad) and _misses == 0, "%s written as %s, %s" % [digit, shape, "with help" if level else "on her own"])
+
+
+## Digits that end too early: each is either right or goes away by itself, and never just stays there.
+func _test_half_done() -> void:
+	var game := await _open_writing("Siffror")
+	var pad := _find("Pad") as WritingPad
+	game.guided = false
+	for digit in ["6", "0", "2", "3", "5", "8", "9"]:
+		var results := ""
+		for share: float in [0.45, 0.6, 0.7, 0.8, 0.88, 0.95]:
+			game.start(digit)
+			await _wait(0.1)
+			var line := _freehand(digit, 0, Vector2(pad._left + 4, 2))
+			await _pen(pad, line.slice(0, int(line.size() * share)))
+			Engine.time_scale = 5.0
+			await _wait(3.2)
+			Engine.time_scale = 1.0
+			var is_gone: bool = pad.mistakes == 1 and pad._ink.get_child_count() == 0 and pad._strokes.is_empty()
+			var is_right: bool = game._count == 1 and pad.mistakes == 0
+			# The roof of the 5 is another line, so there it may wait.
+			var waits: bool = digit == "5" and pad.mistakes == 0 and pad._ink.get_child_count() == 1
+			results += " %d%% %s," % [share * 100, "right" if is_right else ("gone" if is_gone else ("waits" if waits else "STUCK"))]
+			if share == 0.8:
+				await _shot("66-half-" + digit)
+		_check(not results.contains("STUCK"), "%s ending early:%s" % [digit, results])
+
+
+func _test_numbers_alone() -> void:
+	var game := await _open_writing("Siffror")
+	var pad := _find("Pad") as WritingPad
+	await _tap_node("Alone")
+	for digit in LetterShapes.DIGITS:
+		for way in DigitReader.ways(digit):
+			game.start(digit)
+			await _wait(0.1)
+			await _write_freehand(pad, way, Vector2(pad._left + 4, 2))
+			await _wait_for(pad)
+			_check(_was_done(pad) and _misses == 0, way + " on her own")
+	# One after the other, as fast as she can.
+	for digit in ["4", "1", "5", "7", "9"]:
+		game.start(digit)
+		await _wait(0.1)
+		var left: float = pad._left
+		for time in 3:
+			await _write_freehand(pad, digit, Vector2(left + time * (LetterShapes.width(digit) + 28.0), 2))
+			await _wait(0.12)
+		await _wait(1.0)
+		_check(game._count == 3 and _misses == 0, "%s three times without waiting (%d)" % [digit, game._count])
+	# The L of a 4 isn't the beginning of a 3, and the guide always has room on the paper.
+	for wrong: Array in [["3", "4", Vector2(0, 0), 1.0], ["3", "4", Vector2(20, -25), 0.6], ["4", "3", Vector2(10, 60), 0.6], ["8", "7", Vector2(0, -20), 0.8], ["4", "1", Vector2(0, -20), 0.6]]:
+		game.start(wrong[0])
+		await _wait(0.1)
+		for i in 6:
+			if pad.is_helping():
+				break
+			var stroke := _freehand(wrong[1], 0, Vector2.ZERO)
+			await _pen(pad, Transform2D(0.0, Vector2.ONE * wrong[3], 0.0, Vector2(pad._left, 0) + wrong[2]) * stroke)
+			await _wait(0.3)
+		if not pad.is_helping():
+			pad._idle = 20.0
+			await _wait(0.1)
+		var road := LetterTry._bounds(pad.path()) if pad.is_helping() else Rect2()
+		_check(LetterTry.paper.encloses(road), "%s written as %s: the guide is on the paper (%s, %s)" % [wrong[0], wrong[1], pad.is_helping(), road])
+	await _shot("67-guide-on-paper")
+	game.start("3")
+	await _wait(0.1)
+	var line := PackedVector2Array()
+	for i in 30:
+		line.append(Vector2(90 + (i % 2) * 60, 5 + i * 3))
+	for i in 3:
+		_check(not pad.is_helping(), "no help after %d mistakes" % i)
+		await _pen(pad, line)
+		await _wait(0.6)
+	_check(pad.mistakes == 3 and pad.is_helping(), "help comes after three")
+	await _wait(0.6)
+	await _shot("64-number-mistake")
+
+
+## Until the digit is taken as finished: it waits a moment when there can be more.
+func _wait_for(pad: WritingPad) -> void:
+	for i in 25:
+		if pad.busy or _dones > _dones_seen:
+			return
+		await _wait(0.1)
+
+
+## Writes a whole number in the boxes.
+func _answer(pad: WritingPad, number: String) -> void:
+	for i in number.length():
+		if i > 0:
+			await _wait(0.6)
+		_dones_seen = _dones
+		await _write_freehand(pad, number[i], Vector2(pad._left + 3, 2))
+		await _wait_for(pad)
+		_dones_seen = _dones
+
+
+func _sum(numbers: Array[int], signs: Array[String], gap: int) -> Sum:
+	var sum := Sum.new(numbers, signs)
+	sum.gap = gap
+	return sum
+
+
+func _ask_sum(game: WritingGame, sum: Sum) -> void:
+	game._sums[game._at] = sum
+	game._ask()
+	await _wait(0.1)
+
+
+func _test_sums() -> void:
+	var game := await _open_writing("Räkna")
+	_check_picker(game)
+	await _shot("65-sums")
+	await _tap_node("Pick_small")
+	await _wait(0.3)
+	var pad := _find("Pad") as WritingPad
+	var picture := _find("Picture") as SumPicture
+	_check(picture.is_visible_in_tree() and game._digits.visible, "there's a picture to count, and the digits")
+	_check(game.sum().gap == 2, "the first question has no gap")
+	await _ask_sum(game, _sum([3, 4], ["+"], 1))
+	_check(game.answer() == "4" and picture.targets.size() == 4, "3 + _ = 7")
+	await _shot("66-sum-gap")
+	await _answer(pad, "8")
+	_check(game._digit == 0 and game._wrong == 1, "8 is wrong")
+	await _shot("67-sum-wrong")
+	await _wait(1.4)
+	_check(picture.is_counting(), "the picture is counted for her")
+	await _wait(1.6)
+	await _shot("68-sum-counted")
+	_check(not pad.busy and not pad.is_helping(), "and she can try again")
+	await _answer(pad, "4")
+	_check(game._digit == 1 and not game._boxes[0].get_child(0).ink.is_empty(), "4 is right, and in the box")
+	await _wait(0.4)
+	await _shot("69-sum-right")
+	await _wait(1.2)
+	_check(game._at == 1, "the next question")
+	for i in range(1, Sum.ROUND):
+		var number: String = game.answer()
+		await _answer(pad, number)
+		_check(game._digit == number.length(), "%s: %s" % [game.sum().text(), number])
+		if i < Sum.ROUND - 1:
+			await _wait(1.6)
+	await _wait(2.3)
+	_check(_find("Again") != null and _find("Next") != null, "the round is over after five")
+	await _shot("70-sums-end")
+	_check(WritingProgress.is_finished("sums", "small", true), "it's remembered")
+	_heard(["tap", "right", "done", "fanfare", "undo", "pop"])
+	_check(Sounds.tune == "sums", "it has its own tune")
+	await _tap_node("Next")
+	await _wait(0.3)
+	_check(game.item == "teens", "the next level")
+
+
+func _test_sums_alone() -> void:
+	var game := await _open_writing("Räkna")
+	var pad := _find("Pad") as WritingPad
+	var picture := _find("Picture") as SumPicture
+	await _tap_node("Alone")
+	await _tap_node("Pick_tens")
+	await _wait(0.3)
+	_check(not picture.is_visible_in_tree() and not game._digits.visible, "no picture and no digits on her own")
+	await _ask_sum(game, _sum([52, 27], ["-"], 2))
+	await _shot("71-sum-alone")
+	await _answer(pad, "3")
+	_check(game._wrong == 1, "3 is wrong")
+	await _wait(1.3)
+	_check(picture.is_visible_in_tree() and not picture.is_counting(), "then the picture comes")
+	_check(picture.targets.size() == 2 + 5, "two sticks and five cubes are left")
+	await _shot("72-sum-alone-picture")
+	await _answer(pad, "2")
+	await _wait(0.6)
+	_check(game._digit == 1, "2 is right")
+	# Nothing that looks like a digit.
+	var scribble := PackedVector2Array()
+	for i in 40:
+		scribble.append(Vector2(60 + i * 2, 50 + 30 * sin(i * 0.9)))
+	await _pen(pad, scribble)
+	_check(game._unread == 1 and game._wrong == 1 and game._digits.visible, "what can't be read isn't a wrong answer, but shows the digits")
+	await _pen(pad, scribble)
+	await _pen(pad, scribble)
+	await _wait(0.3)
+	_check(pad.is_helping() and game._view().letters == "5", "after three she's shown how to write it")
+	await _shot("73-sum-shown")
+	await _follow_letter(pad)
+	_check(game._digit == 2, "and the question is done")
+	await _wait(1.6)
+	_check(game._at == 1 and not picture.is_visible_in_tree(), "the next one has no picture again")
+	await _ask_sum(game, _sum([64, 36], ["+"], 2))
+	await _shot("74-sum-hundred")
+	await _answer(pad, "100")
+	_check(game._digit == 3, "100 has three digits")
+	await _wait(1.6)
+	await _ask_sum(game, _sum([20, 27], ["+"], 2))
+	for digit in "47":
+		await _write_freehand(pad, digit, Vector2(40, 2))
+		await _wait(0.1)
+	await _wait(1.0)
+	_check(game._digit == 2 and game._wrong == 0 and game._unread == 0, "47 without waiting (%d)" % game._digit)
+	# A 6 that ends too early goes away by itself.
+	await _wait(1.6)
+	await _ask_sum(game, _sum([3, 3], ["+"], 2))
+	var six := _freehand("6", 0, Vector2(pad._left, 0))
+	await _pen(pad, six.slice(0, six.size() / 2))
+	_check(not pad.busy and pad._ink.get_child_count() == 1, "half a 6 isn't an answer")
+	await _wait(3.0)
+	_check(game._unread == 1 and pad._ink.get_child_count() == 0, "and doesn't stay")
+	# Halfway through a 4, and then nothing.
+	await _wait(1.6)
+	await _ask_sum(game, _sum([20, 20], ["+"], 2))
+	await _pen(pad, _freehand("4", 0, Vector2(pad._left, 0)))
+	_check(not pad.busy and pad._reader.begun, "it waits for the rest")
+	pad._idle = 20.0
+	await _wait(0.1)
+	_check(game._unread == 1 and not pad._reader.begun, "but not forever")
+	await _tap_node("Home")
+	await _wait(1.0)
+	_check(_find("Pick_tens") != null, "home goes to the levels")
+
+
+## The rules for the questions, how they look, and one whole round.
+func _test_sum_level(level: String) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 3
+	var game := await _open_writing("Räkna")
+	var pad := _find("Pad") as WritingPad
+	var picture := _find("Picture") as SumPicture
+	game.start(level)
+	await _wait(0.1)
+	var right := true
+	var fits := true
+	var varied := true
+	var counted := true
+	var seen := {}
+	for n in 300:
+		var alone := n % 2 == 1
+		var sums := Sum.make_round(level, alone, random)
+		var gaps := 0
+		var signs := {}
+		for sum in sums:
+			gaps += int(sum.gap < sum.numbers.size())
+			for sign in sum.signs:
+				signs[sign] = true
+			seen[sum.text()] = true
+			right = right and _is_right(sum, level, alone)
+			picture.show_sum(sum)
+			var worth := 0
+			for thing in picture.targets:
+				worth += thing.worth
+			counted = counted and worth == sum.answer()
+			for i in picture.things.size():
+				fits = fits and Rect2(Vector2.ONE * -2, picture.size + Vector2.ONE * 4).encloses(picture.things[i].place)
+		varied = varied and gaps == Sum.GAPS and signs.size() == 2 and sums.size() == Sum.ROUND
+	_check(right, "all sums are right, and of the right size")
+	_check(varied, "each round has both signs and two gaps")
+	_check(counted, "counting the picture gives the answer")
+	_check(fits and picture.size.x > 800.0, "everything fits in the picture")
+	print("  %d different questions, such as %s" % [seen.size(), ", ".join(seen.keys().slice(0, 12))])
+	# The widest ones.
+	for sum: Sum in [_sum([64, 36], ["+"], 1), _sum([100, 45], ["-"], 0)] if level == "tens" else [Sum.make_round(level, true, random)[0]]:
+		await _ask_sum(game, sum)
+		_check(game._line.get_combined_minimum_size().x <= game.WIDE - 2.0 * game.EDGE + 4.0, sum.text() + " fits")
+		await _shot("75-sum-%s-%d" % [level, sum.gap])
+	game.start(level)
+	await _wait(0.1)
+	for i in Sum.ROUND:
+		var number: String = game.answer()
+		if i == 2:
+			picture.count()
+			await _wait(0.9)
+			await _shot("76-sum-%s-count" % level)
+		await _answer(pad, number)
+		_check(game._digit == number.length() and game._wrong == 0 and game._unread == 0, "%s: %s" % [game.sum().text(), number])
+		if i < Sum.ROUND - 1:
+			await _wait(1.6)
+	await _wait(2.3)
+	_check(WritingProgress.is_finished("sums", level, true), "the round is finished")
+
+
+func _is_right(sum: Sum, level: String, alone: bool) -> bool:
+	var a := sum.numbers[0]
+	var b := sum.numbers[1]
+	var largest := maxi(a, sum.result)
+	var works: bool = {"+": a + b == sum.result, "-": a - b == sum.result, "·": a * b == sum.result, "/": b > 0 and a == b * sum.result}[sum.signs[0]]
+	var passes := a % 10 + b % 10 >= 10 if sum.signs[0] == "+" else a % 10 < b % 10
+	match level:
+		"small": return works and largest <= 10 and sum.result >= 0
+		"teens": return works and largest > 10 and largest <= 20 and sum.result >= 1 and (alone or not passes)
+		"tens": return works and largest > 20 and largest <= 100 and sum.result >= 10 and (alone or not passes)
+		"times": return works and b <= 5 and largest <= 25
+	var first := a + (b if sum.signs[0] == "+" else -b)
+	return first >= 0 and first <= 10 and sum.result >= 0 and sum.result <= 10 \
+			and sum.result == first + (sum.numbers[2] if sum.signs[1] == "+" else -sum.numbers[2])
+
+
+func _menu_page() -> int:
+	return roundi(get_tree().current_scene.get("_scroll"))
+
+
+func _things(kind: MeadowThing.Kind) -> Array[MeadowThing]:
+	return Meadow.things.filter(func(thing: MeadowThing) -> bool: return thing.kind == kind)
+
+
+func _swipe(from: Vector2, to: Vector2, steps := 12, pause := 0.0) -> void:
+	_touch(0, from, true)
+	for i in range(1, steps + 1):
+		_drag(0, from.lerp(to, i / float(steps)))
+		await get_tree().process_frame
+	if pause:
+		await _wait(pause)
+	_touch(0, to, false)
+	await _wait(0.5)
+
+
+func _hold_and_move(from: Vector2, to: Vector2, shot_name := "") -> void:
+	_touch(0, from, true)
+	await _wait(0.4)
+	for i in range(1, 16):
+		_drag(0, from.lerp(to, i / 15.0))
+		await get_tree().process_frame
+	await _wait(0.5)
+	if shot_name:
+		await _shot(shot_name)
+	_touch(0, to, false)
+	await _wait(0.05)
+
+
+func _test_drawing() -> void:
+	var canvas := await _open_drawing_game(true)
+	if canvas == null:
+		return
+
+	await _stroke(canvas, func(t: float) -> Vector2: return Vector2(150 + 1100 * t, 300 + 150 * sin(t * 12)))
+	_check(_pixel(canvas, 150, 300).is_equal_approx(Color("e5383b")), "red stroke is painted")
+	await _tap_node("Color_6")
+	await _tap_node("Size_2")
+	await _stroke(canvas, func(t: float) -> Vector2: return Vector2(200 + 900 * t, 620))
+	_check(_pixel(canvas, 650, 620).is_equal_approx(Color("2356e8")), "thick blue stroke is painted")
+
+	await _tap_node("Undo")
+	await _wait(0.2)
+	_check(_pixel(canvas, 650, 620).is_equal_approx(Color.WHITE), "undo removes last stroke")
+	_check(_pixel(canvas, 150, 300).is_equal_approx(Color("e5383b")), "undo keeps earlier stroke")
+
+	await _tap_node("Tool_eraser")
+	await _stroke(canvas, func(t: float) -> Vector2: return Vector2(100 + 100 * t, 300))
+	_check(_pixel(canvas, 150, 300).is_equal_approx(Color.WHITE), "eraser works")
+
+	await _tap_node("Tool_stamp")
+	for i in 12:
+		await _tap_node(["Stamp_heart", "Stamp_star", "Stamp_flower", "Stamp_sun", "Stamp_rainbow",
+				"Stamp_butterfly", "Stamp_cat", "Stamp_dog", "Stamp_fish", "Stamp_house",
+				"Stamp_car", "Stamp_crown"][i])
+		await _tap_node("Size_1")
+		await _tap_page(canvas, Vector2(180 + 215 * (i % 6), 640 + 220 * (i / 6)))
+	_check(not _pixel(canvas, 180, 660).is_equal_approx(Color.WHITE), "stamp is painted")
+	await _shot("2-drawing")
+
+	await _tap_node("NewPage")
+	await _tap_node("Tool_brush")
+	await _tap_node("Color_3")
+	await _shot("3-brush")
+	await _two_fingers(canvas)
+	_check(_pixel(canvas, 300, 500).is_equal_approx(Color("38b000"))
+			and _pixel(canvas, 900, 500).is_equal_approx(Color("38b000")), "two fingers draw at once")
+	_heard(["tap", "scribble", "stamp", "undo", "paper"])
+	await _wait(0.6)
+	_check(not Sounds._loops["scribble"].playing, "the scribbling stops with the finger")
+
+
+func _test_colors() -> void:
+	var canvas := await _open_drawing_game()
+	if canvas == null:
+		return
+	var line := func(y: float) -> Callable:
+		return func(t: float) -> Vector2: return Vector2(150 + 1100 * t, y + 60 * sin(t * 9))
+
+	await _tap_node("Tool_glitter")
+	await _tap_node("Color_8")
+	await _tap_node("Size_2")
+	await _stroke(canvas, line.call(180.0))
+	var base := 0
+	var sparkles := 0
+	for x in range(690, 710):
+		for y in range(120, 240):
+			var c := canvas.image.get_pixel(x, y)
+			if c.is_equal_approx(Color("ff70a6")):
+				base += 1
+			elif not c.is_equal_approx(Color.WHITE) or y in range(170, 190):
+				sparkles += 1
+	_check(base > 200 and sparkles > 60, "glitter has colour and sparkles (%d / %d)" % [base, sparkles])
+
+	await _tap_node("Tool_neon")
+	await _tap_node("Color_6")
+	await _stroke(canvas, func(t: float) -> Vector2: return Vector2(150 + 1100 * t, 440))
+	_check(_pixel(canvas, 700, 440).get_luminance() > 0.8, "neon has a bright core")
+	var glow := _pixel(canvas, 700, 480)
+	_check(glow.b > 0.9 and glow.r < 0.75, "neon glows around the core")
+	_check(_pixel(canvas, 700, 560).is_equal_approx(Color.WHITE), "the glow fades out")
+
+	await _tap_node("OpenBoard")
+	await _wait(0.2)
+	await _shot("6-board")
+	await _tap(Vector2(60, 540))
+	await _wait(0.1)
+	_check(_find("ColorBoard") == null, "tapping outside closes the colour board")
+	await _tap_node("OpenBoard")
+	await _tap_node("Board_45")
+	await _wait(0.1)
+	_check(_find("ColorBoard") == null and canvas.tool == PaintCanvas.Tool.NEON,
+			"picking from the board closes it and keeps the neon brush")
+	await _tap_node("Size_1")
+	await _stroke(canvas, line.call(650.0))
+	await _tap_node("Tool_brush")
+	await _tap_node("OpenBoard")
+	await _tap_node("Board_24")
+	await _wait(0.1)
+	await _stroke(canvas, func(t: float) -> Vector2: return Vector2(150 + 1100 * t, 780))
+	_check(_pixel(canvas, 700, 780).is_equal_approx(ColorBoard.all_colors()[24]), "board colour is painted")
+	await _tap_node("Tool_glitter")
+	await _tap_node("Color_7")
+	await _stroke(canvas, line.call(890.0))
+	await _tap_page(canvas, Vector2(1340, 100))
+	var tap_sparkles := 0
+	for x in range(1328, 1353):
+		for y in range(88, 113):
+			if not canvas.image.get_pixel(x, y).is_equal_approx(Color("8338ec")):
+				tap_sparkles += 1
+	_check(tap_sparkles > 80, "a single tap glitters too (%d)" % tap_sparkles)
+	await _tap_node("Tool_neon")
+	await _tap_page(canvas, Vector2(1340, 200))
+	_check(_pixel(canvas, 1340, 200).get_luminance() > 0.8 and _pixel(canvas, 1340, 218).r < 0.9,
+			"a single tap glows too")
+	await _shot("7-effects")
+	if _shots:
+		canvas.image.get_region(Rect2i(1240, 40, 200, 220)).save_png(_shots.path_join("8-taps.png"))
+	_check(Meadow.layer < 0, "meadow is behind the game")
+
+
+func _test_gallery() -> void:
+	var canvas := await _open_drawing_game()
+	if canvas == null:
+		return
+	var before := DrawingStore.list().size()
+	_check(before == 0 or _part == "all", "starts with an empty test gallery")
+	_wipe()
+
+	await _tap_node("Tool_stamp")
+	await _tap_page(canvas, Vector2(180, 640))
+	await _tap_node("Save")
+	await _wait(0.3)
+	_check(DrawingStore.list().size() == 1, "save button saves one drawing")
+	await _tap_node("Save")
+	_check(DrawingStore.list().size() == 1, "saving again doesn't make a copy")
+	var saved_pixel := _pixel(canvas, 180, 660)
+
+	await _tap_node("NewPage")
+	await _wait(0.2)
+	_check(_pixel(canvas, 180, 660).is_equal_approx(Color.WHITE), "new page is empty")
+	_check((_find("Undo") as Button).disabled, "nothing to undo on a new page")
+	await _tap_node("Tool_brush")
+	await _tap_node("Color_3")
+	await _two_fingers(canvas)
+
+	await _tap_node("OpenGallery")
+	await _wait(0.4)
+	await _shot("4-gallery")
+	_check(DrawingStore.list().size() == 2, "opening the gallery autosaves")
+	var gallery := _find("Gallery") as DrawingGallery
+	gallery.picked.emit(DrawingStore.list()[1])
+	await _wait(0.3)
+	_check(_pixel(canvas, 180, 660).is_equal_approx(saved_pixel), "saved drawing reopens intact")
+
+	# Android sends this when the app goes to the background.
+	await _tap_node("Color_0")
+	await _stroke(canvas, func(t: float) -> Vector2: return Vector2(200 + 900 * t, 80))
+	_check(_pixel(canvas, 180, 660).is_equal_approx(saved_pixel), "drawing on a reopened picture keeps it")
+	await _shot("5-reopened")
+	get_tree().current_scene.notification(NOTIFICATION_APPLICATION_PAUSED)
+	var reread := DrawingStore.load_picture(DrawingStore.list()[1])
+	_check(reread.get_pixel(650, 80).is_equal_approx(Color("e5383b")), "pausing the app autosaves")
+
+	await _tap_node("OpenGallery")
+	await _wait(0.3)
+	var trash := _find_trash()
+	var at := trash.get_global_rect().get_center()
+	_touch(0, at, true)
+	await _wait(0.3)
+	_touch(0, at, false)
+	await _wait(0.2)
+	_check(DrawingStore.list().size() == 2, "short press on trash does nothing")
+	_touch(0, at, true)
+	await _wait(1.8)
+	_touch(0, at, false)
+	_check(DrawingStore.list().size() == 1, "long press on trash deletes")
+	_heard(["done", "crumple"])
+
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.3)
+	_check(_find("Gallery") == null, "back closes gallery")
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.4)
+	_check(_find("OpenRita") != null, "back returns to menu")
+
+
+func _two_fingers(canvas: PaintCanvas) -> void:
+	_touch(0, _screen(canvas, Vector2(300, 300)), true)
+	_touch(1, _screen(canvas, Vector2(900, 300)), true)
+	for i in 20:
+		_drag(0, _screen(canvas, Vector2(300, 300 + i * 20)))
+		_drag(1, _screen(canvas, Vector2(900, 300 + i * 20)))
+		await get_tree().process_frame
+	_touch(0, _screen(canvas, Vector2(300, 680)), false)
+	_touch(1, _screen(canvas, Vector2(900, 680)), false)
+	await _wait(0.2)
+
+
+func _check(ok: bool, what: String) -> void:
+	print("  ok    " if ok else "  FAIL  ", what)
+	if not ok:
+		_failures += 1
+
+
+func _find(node_name: String) -> Node:
+	return get_tree().current_scene.find_child(node_name, true, false)
+
+
+func _find_trash(from: Node = get_tree().current_scene) -> Control:
+	if from.has_meta("id"):
+		return from as Control
+	for child in from.get_children():
+		var hit := _find_trash(child)
+		if hit:
+			return hit
+	return null
+
+
+## Reads the paper as shown on screen, and checks that the copy used for saving agrees.
+func _pixel(canvas: PaintCanvas, x: int, y: int) -> Color:
+	var shown := canvas._viewport.get_texture().get_image().get_pixel(x, y)
+	var kept := canvas.image.get_pixel(x, y)
+	if not shown.is_equal_approx(kept):
+		_check(false, "paper shows %s but would save %s" % [shown.to_html(), kept.to_html()])
+	return shown
+
+
+func _screen(canvas: PaintCanvas, page: Vector2) -> Vector2:
+	var rect := canvas._page_rect()
+	return canvas.global_position + rect.position + page * rect.size / Vector2(PaintCanvas.PAGE_SIZE)
+
+
+func _tap_node(node_name: String) -> void:
+	var control := _find(node_name) as Control
+	if control == null:
+		_check(false, "find button " + node_name)
+		return
+	await _tap(control.get_global_rect().get_center())
+
+
+func _tap_page(canvas: PaintCanvas, page: Vector2) -> void:
+	await _tap(_screen(canvas, page))
+
+
+func _tap(at: Vector2) -> void:
+	_touch(0, at, true)
+	await _wait(0.05)
+	_touch(0, at, false)
+	await _wait(0.1)
+
+
+func _stroke(canvas: PaintCanvas, path: Callable) -> void:
+	_touch(0, _screen(canvas, path.call(0.0)), true)
+	for i in range(1, 31):
+		_drag(0, _screen(canvas, path.call(i / 30.0)))
+		await get_tree().process_frame
+	_touch(0, _screen(canvas, path.call(1.0)), false)
+	await _wait(0.2)
+
+
+func _touch(index: int, at: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = get_tree().root.get_final_transform() * at
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _drag(index: int, at: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = get_tree().root.get_final_transform() * at
+	Input.parse_input_event(event)
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _shot(shot_name: String) -> void:
+	if _shots == "":
+		return
+	await RenderingServer.frame_post_draw
+	get_tree().root.get_texture().get_image().save_png(_shots.path_join(shot_name + ".png"))
+
+
+func _wipe() -> void:
+	for id in DrawingStore.list():
+		DrawingStore.delete(id)
