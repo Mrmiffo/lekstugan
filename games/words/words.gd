@@ -140,9 +140,9 @@ func _write() -> void:
 	if _index == item.length():
 		return
 	var letters: Array[String] = [_letter(_index)]
-	if not guided and not Settings.capitals:
-		# She knows the capitals best. On her own the right letter is right, whichever she writes.
-		letters.append(item[_index].to_upper())
+	if not guided:
+		# On her own the right letter is right, whether she writes the capital or the small one.
+		letters.append(item[_index] if Settings.capitals else item[_index].to_upper())
 	pad.clear()
 	pad.write(letters, (pad.paper_width() - LetterShapes.width(letters[0])) / 2.0, guided)
 

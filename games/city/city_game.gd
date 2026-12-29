@@ -309,7 +309,13 @@ func _show_end() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 120)
-	_new_page(row)
+	var page := MarginContainer.new()
+	page.add_child(row)
+	_new_page(page)
+	var home := _button("Home", "res://core/icons/home.svg", Color("ffd6a5"), Vector2(HEADER, HEADER), go_back)
+	home.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	home.size_flags_vertical = SIZE_SHRINK_BEGIN
+	page.add_child(home)
 	var all := LEVELS.keys()
 	var next: String = all[mini(all.find(level) + 1, all.size() - 1)]
 	var choices: Array[Array] = [["Again", "Igen!", level]]

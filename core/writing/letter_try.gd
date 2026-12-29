@@ -88,6 +88,11 @@ func stopped_short() -> bool:
 			return other.stroke == part.stroke and not left.has(other)))
 
 
+## Only a dot or ring is left to make.
+func misses_mark() -> bool:
+	return begun and not left.is_empty() and left.all(func(part: LetterShapes.Part) -> bool: return part.kind in [Kind.DOT, Kind.RING])
+
+
 ## How much is left to write, in points.
 func still_missing() -> int:
 	var count := 0

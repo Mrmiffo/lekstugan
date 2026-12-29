@@ -55,6 +55,10 @@ func make_map() -> CityMap:
 				least = miss
 				_start = one
 				target_at = other
+	if least > 8.0:
+		# Now and then there's no good way at all. Then it's another city.
+		new_map.free()
+		return make_map()
 	goal = new_map.neighbours(target_at)[0]
 	new_map.streets.erase(target_at)
 	return new_map

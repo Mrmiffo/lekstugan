@@ -1,7 +1,7 @@
 extends Node
 ## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
 ## Options after "--":
-##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
 ##   --shots=<folder>                save screenshots, and a recording of the sound
 
 const TIMEOUT := 50.0
@@ -68,6 +68,10 @@ func _ready() -> void:
 		await _test_words()
 	if _part in ["all", "words-alone"]:
 		await _test_words_alone()
+	if _part in ["all", "words-both"]:
+		await _test_words_both(false)
+	if _part in ["all", "words-both-capitals"]:
+		await _test_words_both(true)
 	if _part in ["all", "numbers"]:
 		await _test_numbers()
 	if _part in ["all", "numbers-alone"]:
@@ -985,6 +989,34 @@ func _test_words_alone() -> void:
 	_check(Sounds.tune == "meadow", "with the menu's tune")
 
 
+## Capitals and small letters are both fine, whatever the grown-ups have chosen.
+func _test_words_both(capitals: bool) -> void:
+	Settings.capitals = capitals
+	var game := await _open_writing("Ord")
+	var pad := _find("Pad") as WritingPad
+	await _tap_node("Alone")
+	for written: String in ["sked", "SKED", "visp", "VISP", "hjärta"]:
+		await _tap_node("Pick_" + written.to_lower())
+		await _wait(0.4)
+		_misses = 0
+		for i in written.length():
+			_check(game._index == i and not pad.busy, "letter %d of %s is next" % [i + 1, written])
+			await _write_freehand(pad, written[i], Vector2(pad._left, 0))
+			for wait in 40:
+				if pad.busy:
+					break
+				await _wait(0.05)
+			var strokes := LetterShapes.parts(written[i])[-1].stroke + 1
+			_check(_was_done(pad) and _misses == 0 and pad.strokes().size() == strokes, "%s in %s" % [written[i], written])
+			if i < written.length() - 1:
+				await _wait(0.75)
+		if written == "sked":
+			await _shot("51-word-small-" + ("capitals" if capitals else "mixed"))
+		await _tap_node("Home")
+		await _wait(0.3)
+	Settings.capitals = false
+
+
 func _test_numbers() -> void:
 	var game := await _open_writing("Siffror")
 	_check_picker(game)
@@ -1588,6 +1620,14 @@ func _screen(canvas: PaintCanvas, page: Vector2) -> Vector2:
 	return canvas.global_position + rect.position + page * rect.size / Vector2(PaintCanvas.PAGE_SIZE)
 
 
+## She can always get away from "again or the next one?".
+func _check_end_home(picker: String) -> void:
+	_check(_find("Again") != null and _find("Home") != null, "there's a home button at the end")
+	await _tap_node("Home")
+	await _wait(0.4)
+	_check(_find("Again") == null and _find(picker) != null, "it leads to what there is to choose from")
+
+
 func _tap_node(node_name: String) -> void:
 	var control := _find(node_name) as Control
 	if control == null:
@@ -2069,6 +2109,9 @@ func _test_puzzle(level: Vector2i) -> void:
 	_check(PuzzleStore.is_finished(picture, count) and PuzzleStore.unfinished(picture, count).is_empty(), "that's remembered")
 	await _wait(2.2)
 	await _shot("95-puzzle-end")
+	await _check_end_home("Puzzle_" + picture.validate_node_name())
+	(get_tree().current_scene as Control)._show_end()
+	await _wait(0.2)
 	await _tap_node("Again")
 	await _wait(0.4)
 	board = _find("Board") as PuzzleBoard
@@ -2250,6 +2293,11 @@ func _test_fire(level: String) -> void:
 	await _wait(0.8)
 	_check(_find("Again") != null and WritingProgress.is_finished("fire", level, false), "three missions, and it's done")
 	await _shot("106-city-end-" + level)
+	await _check_end_home("Pick_small")
+	game.start(level)
+	await _wait(0.4)
+	game._show_end()
+	await _wait(0.2)
 	# Leaving while the engine drives.
 	await _tap_node("Again")
 	await _wait(0.4)
@@ -2332,4 +2380,8 @@ func _test_police(level: String) -> void:
 	await _wait(0.8)
 	_check(_find("Again") != null and WritingProgress.is_finished("police", level, false), "three missions, and it's done")
 	_check((_find("Next") != null) == (level != "large"), "a larger city, if there is one")
+	await _check_end_home("Pick_small")
+	await _tap_node("Home")
+	await _wait(0.4)
+	_check(_find("OpenPolis") != null, "and then home")
 	_heard(["siren", "right", "done", "fanfare"])

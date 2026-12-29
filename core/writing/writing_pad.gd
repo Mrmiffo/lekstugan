@@ -38,6 +38,8 @@ const STUCK_AFTER := 10.0
 const GIVE_UP_AFTER := 2.0
 ## How long to wait for more, when it's finished but can have another stroke, like the bar on a 7.
 const SETTLE := 0.8
+## The same when it's a finished I, but could also be an i that hasn't got its dot yet.
+const SETTLE_MARK := 1.2
 ## The same when she has written another digit, but may be halfway through the right one.
 const SETTLE_WRONG := 1.6
 
@@ -574,7 +576,9 @@ func _after_stroke() -> void:
 	_settle = -1.0
 	var finished := _finished()
 	if finished:
-		if finished.may_go_on() or _tries.any(func(attempt: LetterTry) -> bool:
+		if _tries.any(func(attempt: LetterTry) -> bool: return attempt.misses_mark()):
+			_settle = SETTLE_MARK
+		elif finished.may_go_on() or _tries.any(func(attempt: LetterTry) -> bool:
 				return not attempt.is_done() and attempt.letter[0] == finished.letter[0]):
 			_settle = SETTLE
 		else:

@@ -19,6 +19,7 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 
 ## Rules
 
+- Every page has a home button, also "again or the next one?": she can't be expected to know the phone's back gesture.
 - Words the child sees are made with `GameLabel.create`, so that they follow the setting for capitals only.
 - Pictures come from `uv run tools/make_art.py`, those for colouring and puzzles from `uv run tools/make_scenes.py`, and sounds from `uv run tools/make_sounds.py`. Don't edit the finished files.
 - The project is under the PolyForm Noncommercial License (`LICENSE.md`). Anything added from elsewhere must allow being shared that way, and keeps its own license beside it.
