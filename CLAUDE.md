@@ -21,6 +21,7 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 
 - Words the child sees are made with `GameLabel.create`, so that they follow the setting for capitals only.
 - Pictures come from `uv run tools/make_art.py`, those for colouring and puzzles from `uv run tools/make_scenes.py`, and sounds from `uv run tools/make_sounds.py`. Don't edit the finished files.
+- The project is under the PolyForm Noncommercial License (`LICENSE.md`). Anything added from elsewhere must allow being shared that way, and keeps its own license beside it.
 - All characters are our own. Don't draw anyone from films, series or games, also not something that is easily taken for them.
 - No faces on food that is cracked, chopped or eaten on screen. Packages, tools and bowls may have them.
 - Settings are for grown-ups, behind a multiplication or division that's asked every time.
@@ -41,14 +42,14 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 ## Colouring and puzzles
 
 - A scene in `make_scenes.py` is written once and gives the outlines, a map of the areas, where the numbers are, and the picture in colour for the puzzle.
-- The numbers are only a suggestion: any colour may be used anywhere, and nothing is ever filled in for her.
+- The numbers are only a suggestion: any colour may be used anywhere, and nothing is ever filled in by itself.
   A stroke stays in the area where it began until the finger has clearly gone into another one (`stencil_canvas.gd`).
 - Bare paper is exactly white. White paint is `#fafafa`, so that the two can be told apart and paint hides the numbers.
-- When she starts a stencil over, the old picture is put aside and can still be a puzzle.
+- When a stencil is started over, the old picture is put aside and can still be a puzzle.
 - Puzzle pieces are cut from a seed, new every time. A piece only sticks to a piece that belongs beside it,
   or, if it's from the edge, to its place at the edge. A middle piece that lies right alone must not say so.
-- 40 pieces are about 10 x 11 mm on her phone. Smaller than that is too small for a finger.
-- Puzzles are made from our pictures, her coloured ones and her drawings. No gallery permission.
+- 40 pieces are about 10 x 11 mm on the phone. Smaller than that is too small for a finger.
+- Puzzles are made from our pictures, coloured stencils and the drawings from Rita. No gallery permission.
 
 ## Testing
 
