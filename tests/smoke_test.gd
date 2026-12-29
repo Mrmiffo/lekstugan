@@ -1,7 +1,7 @@
 extends Node
 ## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
 ## Options after "--":
-##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
 ##   --shots=<folder>                save screenshots, and a recording of the sound
 
 const TIMEOUT := 50.0
@@ -110,6 +110,13 @@ func _ready() -> void:
 			await _test_fire(level)
 		if _part in ["all", "police-" + level]:
 			await _test_police(level)
+		if _part in ["all", "ambulance-" + level]:
+			# The large city takes long, so its last mission is a part of its own.
+			await _test_ambulance(level, 0, 2 if level == "large" else 3)
+	if _part in ["all", "ambulance-large-end"]:
+		await _test_ambulance("large", 2, 3)
+	if _part in ["all", "ambulance-leave"]:
+		await _test_ambulance_leave()
 	if _part in ["all", "bites"]:
 		await _test_bites()
 	for recipe in CookRecipes.BAKE + CookRecipes.COOK:
@@ -2385,3 +2392,121 @@ func _test_police(level: String) -> void:
 	await _wait(0.4)
 	_check(_find("OpenPolis") != null, "and then home")
 	_heard(["siren", "right", "done", "fanfare"])
+
+
+func _drag_thing(care: CareView, thing: String, to: Vector2) -> void:
+	var from := care.global_position + care.home_of(thing)
+	_touch(0, from, true)
+	for i in 8:
+		_drag(0, from.lerp(to, (i + 1.0) / 8.0))
+		await get_tree().process_frame
+	_touch(0, to, false)
+	await get_tree().process_frame
+
+
+## Holds the finger on the target until the car is there.
+func _drive_to_target(game: CityGame) -> void:
+	var time := Time.get_ticks_msec()
+	_touch(0, _city(game, Vector2(game.car.to)), true)
+	await get_tree().process_frame
+	var on_street := true
+	while game._is_on and Time.get_ticks_msec() - time < 12000:
+		_drag(0, _city(game, Vector2(game.target_at)))
+		await get_tree().process_frame
+		on_street = on_street and game.map.streets.has(game.map.square_at(game.car.position))
+	_check(on_street and not game._is_on, "there after %.1f s, along the streets" % ((Time.get_ticks_msec() - time) / 1000.0))
+	_touch(0, _city(game, Vector2(game.target_at)), false)
+
+
+## Waits until it's true, but no longer than this.
+func _until(what: Callable, seconds: float) -> void:
+	var time := Time.get_ticks_msec()
+	while not what.call() and Time.get_ticks_msec() - time < seconds * 1000.0:
+		await _wait(0.05)
+
+
+func _test_ambulance(level: String, first: int, last: int) -> void:
+	var game := await _open_city("Ambulans", level)
+	var people := {}
+	var helped := {}
+	game._done = first
+	for mission in range(first, last):
+		await _wait(0.1)
+		var map := game.map
+		people[game._who] = true
+		for at: Vector2i in [game.person_at, game.hospital_at]:
+			_check(not map.streets.has(at) and not map.neighbours(at).is_empty(), "beside a street")
+		_check(game.person_at != game.hospital_at and game.car.position.distance_to(map.center(game.person_at)) > map.cell * 2.0, "somebody needs help, a bit away")
+		_check(game.sores.size() == game.SORES[level], "with %s" % ", ".join(game.sores))
+		if mission == first:
+			await _shot("120-ambulance-" + level)
+			# Along a way she draws.
+			var way := map.way(game.car.to, map.neighbours(game.person_at)[0])
+			await _city_line(game, way.slice(0, 5))
+			await _wait(0.1)
+			_check(game.car.position != map.center(way[0]), "it drives after her finger")
+			await _shot("121-ambulance-drives-" + level)
+		await _drive_to_target(game)
+		await _until(func() -> bool: return game.care != null, 2.0)
+		await _wait(0.1)
+		var care: CareView = game.care
+		_check(care != null, "there's a closer look")
+		if care == null:
+			return
+		var chest := care.global_position + care._body.position + Vector2(64, 90) * care.unit()
+		if mission == first:
+			await _shot("122-ambulance-care-" + level)
+			_check(care.get_global_rect().encloses(care._cards[-1].get_global_rect()) and care.get_global_rect().encloses(care._cards[0].get_global_rect()), "the whole bag is on the screen")
+			var right: Array = care.left.map(func(sore: String) -> String: return CareView.SORES[sore]["thing"])
+			for thing: String in care._things:
+				if not thing in right:
+					await _drag_thing(care, thing, chest)
+					break
+			_check(care.left.size() == game.sores.size() and not care._busy, "the wrong thing doesn't help")
+			await _drag_thing(care, right[0], care.global_position + Vector2(60, 900))
+			_check(care.left.size() == game.sores.size(), "nor does the right one beside them")
+			if level == "small":
+				await _wait(CareView.HINT_AFTER + 1.0)
+				_check(care._hand.visible, "a hand shows how")
+				await _shot("123-ambulance-hint")
+		for sore: String in game.sores:
+			_check(care.left[0] == sore and care._wish.texture == care._things[CareView.SORES[sore]["thing"]].texture
+					and care._wish.is_visible_in_tree() and care._wish.scale.x * care._wish.texture.get_width() > 60.0, "they think of what helps against: " + sore)
+			_check(not game.map.visible, "the city is out of the way")
+			await _drag_thing(care, CareView.SORES[sore]["thing"], care.global_position + care.place_of(sore) + Vector2(25, -20))
+			_check(not sore in care.left, "and it helps")
+			helped[sore] = true
+			await _until(func() -> bool: return not care._busy or care._person.texture.resource_path.contains("happy"), 2.0)
+		await _wait(0.25)
+		await _shot("124-ambulance-better-%s-%d" % [level, mission])
+		await _until(func() -> bool: return game._is_on, 4.0)
+		_check(game.care == null and game._is_on and game.target_at == game.hospital_at, "on to the hospital")
+		if mission == first:
+			await _shot("125-ambulance-hospital-" + level)
+		await _drive_to_target(game)
+		await _wait(0.9)
+		await _shot("126-ambulance-there-%s-%d" % [level, mission])
+		await _until(func() -> bool: return game._done > mission, 2.0)
+		_check(game._done == mission + 1, "a star")
+		await _until(func() -> bool: return game._is_on or _find("Again") != null, 4.0)
+	_check(people.size() == last - first, "different people")
+	_check(helped.size() == mini((last - first) * game.SORES[level], 4), "who needed different things")
+	if last < CityGame.MISSIONS:
+		return
+	await _wait(0.2)
+	_check(_find("Again") != null and WritingProgress.is_finished("ambulance", level, false), "three missions, and it's done")
+	await _check_end_home("Pick_small")
+	_heard(["siren", "right", "stamp", "undo", "door", "sparkle", "done", "fanfare"])
+
+
+## Leaving in the middle of helping.
+func _test_ambulance_leave() -> void:
+	var game := await _open_city("Ambulans", "large")
+	await _drive_to_target(game)
+	await _wait(0.8)
+	await _tap_node("Back")
+	await _wait(0.4)
+	_check(_find("Care") == null and _find("Pick_small") != null, "home while helping leads to the cities")
+	await _tap_node("Home")
+	await _wait(0.4)
+	_check(_find("OpenAmbulans") != null, "and then home")

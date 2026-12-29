@@ -1,16 +1,13 @@
-extends CityGame
+extends CityDrive
 ## Catch the thief, or the one who drives too fast. The police car drives after her finger, along the way she draws,
 ## always at the same speed. They keep moving around the city, but never as fast as the police. There's no hurry.
 
-## So that the car is as fast on the screen in every city.
-const CAR_SPEED := 540.0
 ## How fast they are compared to the police, and how often they look out for the police at a crossing.
 const RUNNERS: Dictionary[String, Array] = {
 	"small": [0.36, 0.52, 0.0],
 	"middle": [0.44, 0.6, 0.35],
 	"large": [0.5, 0.66, 0.55],
 }
-const EXTRA: Dictionary[String, float] = {"small": 0.3, "middle": 0.25, "large": 0.22}
 const CATCH := 0.72
 
 var runner: CityRunner
@@ -29,21 +26,13 @@ func route_color() -> Color:
 	return Color("3f8cff")
 
 
-func make_map() -> CityMap:
-	return CityMap.create(LEVELS[level], true, EXTRA[level])
-
-
 func begin() -> void:
 	if _kinds.is_empty():
 		_kinds.assign(["robber", "racer"])
 		_kinds.shuffle()
 	target_kind = _kinds.pop_back()
 	var start_at := Vector2i(randi() % LEVELS[level].x, randi() % LEVELS[level].y) * 2
-	car = CityRunner.new()
-	map.add_child(car)
-	car.setup(map, start_at, "police_car", 0.95)
-	car.add_lights(0.02)
-	car.speed = CAR_SPEED / map.cell
+	add_car(start_at, "police_car", 0.95, 0.02)
 
 	var far := map.distances(start_at)
 	var places: Array = far.keys()
@@ -70,55 +59,10 @@ func _run_where() -> Vector2i:
 	return best
 
 
-func press(point: Vector2) -> void:
-	if car.ahead.is_empty() and point.distance_to(car.position) < map.cell * 0.7:
-		Sounds.play("horn")
-		return
-	_head_for(map.street_near(point, 1.6))
-
-
-func drag(point: Vector2) -> void:
-	var on_way := map.follow(car.rest()[-1], point)
-	if not on_way.is_empty():
-		for square in on_way:
-			_go_on(square)
-		return
-	# Somewhere else altogether: the shortest way there.
-	var here := map.square_at(point)
-	if map.streets.has(here) and here != car.rest()[-1]:
-		_head_for(here)
-
-
-## One more square on the way she draws. Where it crosses itself, the loop is left out.
-func _go_on(square: Vector2i) -> void:
-	hide_hint()
-	if car.from != car.to and square == car.from:
-		car.go_to(square)
-		return
-	var at := car.rest().find(square)
-	if at >= 0:
-		car.ahead.resize(at)
-	else:
-		car.ahead.append(square)
-
-
-func _head_for(square: Vector2i) -> void:
-	if map.streets.has(square):
-		hide_hint()
-		car.go_to(square)
-
-
 func _process(delta: float) -> void:
 	if map == null or car == null or not _is_on:
 		return
-	var is_moving := car.travel(delta)
-	var points := PackedVector2Array()
-	if is_moving:
-		car.blink()
-		points.append(car.position)
-		for square in car.rest():
-			points.append(map.center(square))
-	show_route(points)
+	var is_moving := drive(delta)
 	_wait -= delta
 	if _wait < 0.0:
 		runner.travel(delta)

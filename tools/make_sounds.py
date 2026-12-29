@@ -193,7 +193,7 @@ EFFECTS = {
     # Puzzle
     "click": ("Two pieces fit together", .44, lambda r: mix((0, partials(620, .14, [(1, 1, .03), (2.6, .5, .015)], .001)), (.035, .7 * partials(930, .16, [(1, 1, .04), (2.4, .3, .015)], .001)), (0, .4 * noise(r, .03, 1500, 6000) * hit(.03, .006)))),
     # City
-    "horn": ("Tapping the police car or the fire engine", .30, lambda r: mix((0, horn(392, .13)), (.17, horn(392, .24)))),
+    "horn": ("Tapping the police car, the fire engine or the ambulance", .30, lambda r: mix((0, horn(392, .13)), (.17, horn(392, .24)))),
     "meow": ("The cat", .34, lambda r: meow()),
     "hiss": ("The fire goes out", .26, lambda r: noise(r, .9, 1500, 7000) * np.minimum(time(.9) / .05, 1) * np.exp(-time(.9) / .28)),
     # Kitchen
@@ -247,7 +247,7 @@ LOOPS = {
     "stir": ("Whisking, stirring, spreading", .22, lambda r: noise(r, 2, 350, 1900) * wave_of(2, 6, .85) + drops(r, 2, 14, 300, 600, .3)),
     "roll": ("The rolling pin", .28, lambda r: noise(r, 2, 180, 800) * wave_of(2, 9, .5)),
     "bubble": ("Boiling water", .24, lambda r: drops(r, 3, 95, 220, 620, .7) + .12 * noise(r, 3, 250, 1200)),
-    "siren": ("The police car and the fire engine", .12, lambda r: siren()),
+    "siren": ("The police car, the fire engine and the ambulance", .12, lambda r: siren()),
     "sizzle": ("The frying pan", .18, lambda r: .3 * noise(r, 3, 3000, 9000) + crackle(r, 3, 160)),
 }
 
@@ -356,6 +356,15 @@ TUNES = {
               "A5:.5 C6:.5 F6:1 C6:1 A5:1  G5:.5 C6:.5 E6:1 C6:1 G5:1  B5:1 G5:1 D5:1 B4:1  A4:2 -:2"},
         [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
         "", "R:.5 -:.5 5:.5 -:.5 8:.5 -:.5 5:.5 -:.5", "R:1 -:1 5:1 -:1", (pluck, marimba, bass), (.30, .12, .34), "w--h--h-", .08),
+    "ambulance": Tune(
+        "The ambulance: kind, and on its way", 100, 4,
+        {"A": "F Bb F C Dm Bb C F", "B": "Bb F C Dm Bb F C C"},
+        {"A": "C5:.5 F5:.5 A5:1 C6:1 A5:1  Bb5:1 A5:.5 G5:.5 F5:2  A5:.5 C6:.5 F6:1 C6:1 A5:1  G5:3 -:1 "
+              "F5:.5 A5:.5 D6:1 A5:1 F5:1  Bb5:1 D6:1 Bb5:1 F5:1  E5:.5 G5:.5 C6:1 Bb5:1 G5:1  F5:3 -:1",
+         "B": "D6:1 Bb5:.5 D6:.5 F6:2  C6:1 A5:.5 C6:.5 F5:2  E5:1 G5:1 Bb5:1 G5:1  A5:1 F5:1 D5:2 "
+              "Bb5:.5 C6:.5 D6:1 Bb5:1 F5:1  A5:.5 Bb5:.5 C6:1 A5:1 F5:1  G5:1 C6:1 E5:1 G5:1  C6:2 -:2"},
+        [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
+        "", "-:.5 3:.5 5:.5 3:.5 -:.5 3:.5 5:.5 3:.5", "R:1 -:1 5:1 -:1", (music_box, pluck, bass), (.28, .14, .32), "w-h---h-", .05),
 }
 
 

@@ -11,7 +11,7 @@ const EFFECTS: Array[String] = [
 ]
 const LOOPS: Array[String] = ["scribble", "pour", "powder", "stir", "roll", "bubble", "sizzle", "siren"]
 const TUNES: Array[String] = ["meadow", "drawing", "kitchen", "letters", "words", "numbers", "sums",
-		"reading", "coloring", "puzzle", "fire", "police"]
+		"reading", "coloring", "puzzle", "fire", "police", "ambulance"]
 
 ## The music stays far behind the sound effects.
 const MUSIC_VOLUME := 0.32

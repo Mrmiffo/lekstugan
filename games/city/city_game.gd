@@ -128,7 +128,7 @@ func _level_tile(choice: String, min_size: Vector2) -> IconButton:
 	column.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 24)
 	column.offset_bottom -= 8
 	var wide := min_size.x - 64.0
-	var small := CityMap.create(LEVELS[choice], _name == "police", 0.3)
+	var small := CityMap.create(LEVELS[choice], _name != "fire", 0.3)
 	small.build(wide / small.squares.x, false)
 	var frame := Control.new()
 	frame.mouse_filter = MOUSE_FILTER_IGNORE

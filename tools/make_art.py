@@ -55,6 +55,9 @@ def face(x, y, s=1.0, mood='smile', cheeks='#ff8fa3'):
             out.append(e(f'{ex + 1.4 * s:.1f}', f'{y - 2.2 * s:.1f}', f'{1.8 * s:.1f}', f'{2.1 * s:.1f}', '#ffffff', N))
     if mood == 'open':
         out.append(p(f'M{x - 7 * s:.1f} {y + 7 * s:.1f} L{x + 7 * s:.1f} {y + 7 * s:.1f} Q{x + 6 * s:.1f} {y + 18 * s:.1f} {x:.1f} {y + 18 * s:.1f} Q{x - 6 * s:.1f} {y + 18 * s:.1f} {x - 7 * s:.1f} {y + 7 * s:.1f}Z', '#c9304f', line(INK, 2.6 * s)))
+    elif mood == 'sad':
+        out.append(l(f'M{x - 6 * s:.1f} {y + 14 * s:.1f} Q{x:.1f} {y + 7 * s:.1f} {x + 6 * s:.1f} {y + 14 * s:.1f}', INK, 3.4 * s))
+        out += [l(f'M{x + k * 18 * s:.1f} {y - 9 * s:.1f} L{x + k * 9 * s:.1f} {y - 12 * s:.1f}', INK, 3 * s) for k in (-1, 1)]
     else:
         out.append(l(f'M{x - 6 * s:.1f} {y + 8 * s:.1f} Q{x:.1f} {y + 15 * s:.1f} {x + 6 * s:.1f} {y + 8 * s:.1f}', INK, 3.4 * s))
     return '<g class="face">' + ''.join(out) + '</g>'
@@ -394,6 +397,63 @@ def city():
     art('police', lights('#4a8df0'), front('#ffffff', grid), k=3, folder='menu')
 
 
+def ambulance():
+    """The ambulance, whoever needs it, and what's in its bag. A heart is its sign: the red cross is protected by law."""
+    folder = 'games/city/art'
+    put = dict(k=1.5, folder=folder)
+    glass, tyre, yellow = '#bfe8ff', '#5a5270', '#ffe14d'
+    heart = lambda x, y, s, c='#ff4d6d', edge=N: f'<g transform="translate({x - 64 * s:.2f} {y - 62 * s:.2f}) scale({s})">' + p(HEART, c, edge) + '</g>'
+
+    # From above, pointing to the right.
+    checks = ''.join(r(14 + 12 * i, y, 12, 7, 0, '#2f7de8' if (i + k) % 2 else '#4bb58a', N) for i in range(7) for k, y in enumerate((10, 55)))
+    look = '<g class="face">' + ''.join(e(122, 36 + k * 10, 5.5, 5, INK, N) + e(124, 34.5 + k * 10, 1.9, 1.9, '#ffffff', N) for k in (-1, 1)) + '</g>'
+    art('ambulance', ''.join(r(x, y, 22, 10, 4, tyre) for x, y in ((20, 2), (96, 2), (20, 60), (96, 60))), r(90, 9, 50, 54, 17, yellow), r(5, 7, 98, 58, 10, yellow), checks,
+        r(28, 21, 40, 30, 9, '#fffdf8', line(INK, 4)), heart(48, 36, 0.17), r(112, 16, 18, 40, 7, glass), look, w=146, h=72, **put)
+    art('ambulance', r(18, 100, 26, 22, 8, tyre), r(84, 100, 26, 22, 8, tyre), r(26, 8, 20, 14, 5, '#4a8df0'), r(82, 8, 20, 14, 5, '#4a8df0'),
+        r(14, 18, 100, 92, 17, yellow), r(24, 30, 80, 27, 8, glass), heart(64, 20, 0.15), face(64, 75, 1.35), e(28, 78, 9, 9, '#fffdf8'), e(100, 78, 9, 9, '#fffdf8'),
+        ''.join(r(22 + 12 * i, y, 12, 6, 0, '#2f7de8' if (i + k) % 2 else '#4bb58a', N) for i in range(7) for k, y in enumerate((95, 101))), k=3, folder='menu')
+    pane = lambda x, y: r(x, y, 17, 16, 3, '#bfe8ff', line(INK, 4))
+    art('hospital', r(8, 44, 112, 76, 7, '#fffdf8'), r(34, 20, 60, 100, 7, '#fffdf8'), r(3, 38, 34, 13, 5, '#59c9c0'), r(91, 38, 34, 13, 5, '#59c9c0'), r(28, 13, 72, 14, 6, '#59c9c0'),
+        heart(64, 46, 0.28, edge=line(INK, 17)), pane(14, 60), pane(97, 60), pane(14, 88), pane(97, 88), r(46, 78, 36, 42, 5, '#59c9c0'), l('M64 80 L64 118', INK, 4), **put)
+
+    # Whoever needs help. Knees, arms and forehead are at the same place on all of them.
+    looks = {
+        1: ('#ffd9b8', '#ffcf4a', '#5b8def', lambda: p('M96 40 Q124 30 116 74 Q104 70 92 56Z', '#9a5b34') , lambda: p('M35 44 Q32 12 64 12 Q96 12 93 44 Q84 24 58 28 Q42 30 35 44Z', '#9a5b34') + e(97, 42, 5, 6, '#ff5d8f', line(INK, 4))),
+        2: ('#a9704a', '#4bb58a', '#ff9f45', lambda: '', lambda: blobs([(42, 27, 11), (54, 18, 12), (69, 16, 12), (83, 24, 11), (62, 24, 12)], '#3d3450', INK, 5)),
+        3: ('#ffe0c4', '#a98bea', '#8a7a68', lambda: blobs([(35, 42, 10), (93, 42, 10), (36, 32, 8), (92, 32, 8)], '#e8e4f2', INK, 5), lambda: l('M42 44 L36 41 M86 44 L92 41', INK, 3)),
+        4: ('#f0b98d', '#ff8fab', '#7a6fd0', lambda: p('M32 74 Q24 8 64 8 Q104 8 96 74 Q88 80 80 74 L48 74 Q40 80 32 74Z', '#e0602f'), lambda: p('M35 46 Q36 14 64 14 Q92 14 93 46 Q82 40 74 24 Q60 40 35 46Z', '#e0602f')),
+    }
+    for n, (skin, shirt, trousers, behind, hair) in looks.items():
+        limb = lambda d: l(d, INK, 20) + l(d, skin, 11)
+        for mood in ('sad', 'happy'):
+            up = mood == 'happy'
+            legs = ''.join(r(x, 106, 17, 54, 7, skin, line(INK, 5)) + p(f'M{x - 5} 166 Q{x - 5} 154 {x + 8.5} 154 Q{x + 22} 154 {x + 22} 166Z', '#fffdf8', line(INK, 5)) for x in (44, 67))
+            extra = '<g class="face">' + ''.join(f'<ellipse cx="{x}" cy="43" rx="10" ry="10" fill="none" stroke="{INK}" stroke-width="3"/>' for x in (52, 76)) + l('M62 42 Q64 40 66 42', INK, 3) + '</g>' if n == 3 else ''
+            parts = [behind(), legs, limb('M46 82 L30 112'), limb('M82 82 L108 60') if up else limb('M82 82 L98 112'), r(41, 98, 46, 30, 10, trousers), r(40, 70, 48, 42, 15, shirt),
+                     e(64, 44, 30, 28, skin), hair(), face(64, 45, 0.95, 'open' if up else 'sad', '#ff8f8f'), extra]
+            art(f'person_{n}_{mood}', *parts, w=128, h=176, **put)
+            art(f'patient_{n}_{mood}', *parts, w=128, h=176, k=5, folder=folder)
+
+    big = dict(k=3, folder=folder)
+    # Where it hurts. Nothing worse than a scratch.
+    art('sore_knee', e(64, 64, 46, 40, '#ff9d9d', N), l('M40 50 L62 70 M58 42 L84 66 M50 78 L68 90', '#e0405a', 9), k=2, folder=folder)
+    art('sore_arm', e(64, 64, 44, 44, '#ff9d9d', N), e(64, 64, 26, 26, '#f56f86', N), l('M8 40 L20 46 M4 70 L17 69 M108 40 L120 34 M111 70 L124 73', '#e0405a', 8), k=2, folder=folder)
+    art('sore_head', p('M22 104 Q18 40 64 36 Q110 40 106 104 Q64 88 22 104Z', '#ff8b93', line('#e0405a', 7)), p(star(26, 24, 18, 8), '#ffd23f', line(INK, 5)), p(star(100, 20, 16, 7), '#ffd23f', line(INK, 5)), k=2, folder=folder)
+    art('sore_tears', *[p(f'M{x} 40 Q{x + 17} 68 {x + 17} 80 A17 17 0 0 1 {x - 17} 80 Q{x - 17} 68 {x} 40Z', '#8fdcff', line('#2b9fe6', 6)) for x in (22, 106)], k=2, folder=folder)
+    # What helps.
+    art('plaster', '<g transform="rotate(-35 64 64)">' + r(6, 42, 116, 44, 22, '#ffc48f') + r(43, 42, 42, 44, 3, '#ffe6cc', line(INK, 4)) + heart(64, 64, 0.17) + ''.join(e(x, y, 3, 3, '#c98a5c', N) for x in (22, 32, 96, 106) for y in (56, 72)) + '</g>', **big)
+    art('bandage', p('M64 96 L118 96 Q124 96 124 102 L124 114 Q124 120 118 120 L60 120Z', '#fffdf8'), e(56, 70, 48, 50, '#fffdf8'), l('M56 38 Q86 40 86 70 Q84 96 56 96 Q32 94 32 70 Q34 52 56 52 Q72 54 72 70 Q70 82 56 82', '#c9bfe0', 6), e(56, 68, 5, 5, INK, N), **big)
+    art('bandage_on', '<g transform="rotate(32 64 64)">' + r(26, 26, 76, 76, 14, '#fffdf8') + l('M30 46 L98 56 M30 64 L98 74 M30 82 L98 90', '#c9bfe0', 6) + heart(64, 64, 0.2) + '</g>', **big)
+    flake = ''.join(f'<g transform="rotate({a} 64 76)">' + l('M64 52 L64 100 M56 58 L64 65 L72 58 M56 94 L64 87 L72 94', '#ffffff', 5) + '</g>' for a in (0, 60, 120))
+    art('ice', r(46, 6, 36, 22, 8, '#4a8df0'), p('M46 30 L82 30 Q88 40 104 48 Q122 60 118 88 Q112 122 64 122 Q16 122 10 88 Q6 60 24 48 Q40 40 46 30Z', '#7fd0ff'), flake, **big)
+    brown, light = '#c98a55', '#f3d3a8'
+    art('teddy', ''.join(e(x, 22, 15, 15, brown) + e(x, 22, 7, 7, light, N) for x in (36, 92)), ''.join(e(x, 114, 17, 11, brown) for x in (38, 90)), e(64, 90, 34, 31, brown), e(64, 94, 20, 20, light, N),
+        e(24, 82, 12, 17, brown), e(104, 82, 12, 17, brown), e(64, 42, 36, 31, brown), e(64, 53, 17, 12, light, N), '<g class="face">' + e(50, 38, 4.5, 5.5, INK, N) + e(78, 38, 4.5, 5.5, INK, N) + e(64, 48, 6, 4.5, INK, N) + l('M56 55 Q64 62 72 55', INK, 3) + '</g>',
+        p('M64 74 L48 66 L48 82Z', '#ff5d8f', line(INK, 4)), p('M64 74 L80 66 L80 82Z', '#ff5d8f', line(INK, 4)), **big)
+    # What they are thinking of.
+    art('bubble', blobs([(64, 40, 30), (36, 52, 26), (92, 52, 26), (48, 74, 27), (80, 74, 27)], '#ffffff', INK, 4), e(104, 106, 9, 8, '#ffffff', line(INK, 4)), e(120, 118, 5, 5, '#ffffff', line(INK, 3.5)), k=3, folder=folder)
+
+
 def icons_and_stamps():
     teeth = [rotate(box(53, 6, 75, 40), 45 * i, origin=(64, 64)) for i in range(8)]
     wheel = unary_union([Point(64, 64).buffer(42, 24), *teeth]).buffer(-4).buffer(8).buffer(-4)
@@ -409,4 +469,5 @@ if __name__ == '__main__':
     meadow()
     writing()
     city()
+    ambulance()
     icons_and_stamps()
