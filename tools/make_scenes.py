@@ -116,10 +116,8 @@ def sprinkle(seed, n, x0, y0, x1, y1):
 
 
 def sun(x, y, q):
-    rays = ' '.join(f'M{x + q * 1.05 * math.cos(a - .2):.1f} {y + q * 1.05 * math.sin(a - .2):.1f} L{x + q * 1.62 * math.cos(a):.1f} {y + q * 1.62 * math.sin(a):.1f} L{x + q * 1.05 * math.cos(a + .2):.1f} {y + q * 1.05 * math.sin(a + .2):.1f}Z'
-                    for a in (math.tau * i / 10 for i in range(10)))
-    round_part = Point(x, y).buffer(q * 1.12, 32)
-    return P(to_path(unary_union([round_part, *[Polygon(pts) for pts in samples(rays)]])), 'orange') + E(x, y, q, q, 'yellow') + face(x, y - q * .1, q / 26)
+    """The rays are wide enough to be coloured without touching the round part."""
+    return P(star(x, y, q * 1.75, q * 1.2, 8), 'orange') + E(x, y, q * .85, q * .85, 'yellow') + face(x, y - q * .1, q / 28)
 
 
 def face(x, y, s=1.0, mood='smile', wide=13, cheeks='#ff8fa3'):
@@ -512,17 +510,17 @@ def stroke(draw, d, w, color, scale):
 
 def make(scene):
     name, parts = scene.__name__, scene()
-    colors = list(dict.fromkeys(c for kind, _, c, _ in parts if kind in ('area', 'flat')))
     fine = K * SMOOTH
     lines = Image.new('L', (W * fine, H * fine), 0)
     lined = ImageDraw.Draw(lines)
     shapes = Image.new('I', (W * K, H * K), 0)
     shaped = ImageDraw.Draw(shapes)
-    fills = []
+    fills, flats = [], []
     svg = ''
     for kind, d, c, w in parts:
         if kind in ('area', 'flat'):
-            fills.append(colors.index(c) + 1)
+            fills.append(c)
+            flats.append(kind == 'flat')
             for poly in rings(d, fine):
                 paint(lined, poly, 0, fine)
                 paint(shaped, poly, len(fills), K)
@@ -539,10 +537,10 @@ def make(scene):
             svg += f'<path d="{d}" fill="{c}"/>'
     lines = lines.resize((W * K, H * K), Image.LANCZOS)
 
-    # Every connected piece of a shape is an area of its own. Slivers go to the neighbour.
+    # Every connected piece of a shape is an area of its own, if there's room to colour it.
     shapes = np.array(shapes)
     inked = np.array(lines) > 100
-    pieces, numbers = np.zeros(shapes.shape, np.int32), [0]
+    pieces, owners, slivers = np.zeros(shapes.shape, np.int32), [0], []
     for i in np.unique(shapes):
         if i == 0:
             continue
@@ -551,8 +549,28 @@ def make(scene):
         deepest = ndimage.maximum(depth, labels, range(1, n + 1))
         for j in range(1, n + 1):
             if deepest[j - 1] >= 13:
-                numbers.append(fills[i - 1])
-                pieces[labels == j] = len(numbers) - 1
+                owners.append(int(i))
+                pieces[labels == j] = len(owners) - 1
+            else:
+                slivers.append((int(i), labels == j))
+    # The rest goes to a larger piece of the same shape, or else to a thing it touches,
+    # of the same colour if there is one, rather than to the background.
+    joined = pieces.copy()
+    for i, sliver in slivers:
+        around = pieces[ndimage.binary_dilation(sliver, iterations=2) & ~sliver]
+        beside = np.bincount(around, minlength=len(owners))
+        beside[0] = 0
+        whole = [k for k in range(1, len(owners)) if owners[k] == i]
+        things = [k for k in range(1, len(owners)) if beside[k] and not flats[owners[k] - 1]]
+        if whole:
+            away = ndimage.distance_transform_edt(~sliver)
+            joined[sliver] = min(whole, key=lambda k: away[pieces == k].min())
+        elif things:
+            joined[sliver] = max(things, key=lambda k: (fills[owners[k] - 1] == fills[i - 1], beside[k]))
+    pieces = joined
+    # Only colours that something should have.
+    colors = [c for c in dict.fromkeys(fills) if c in {fills[i - 1] for i in owners[1:]}]
+    numbers = [0, *[colors.index(fills[i - 1]) + 1 for i in owners[1:]]]
     nearest = ndimage.distance_transform_edt(pieces == 0, return_distances=False, return_indices=True)
     pieces = pieces[tuple(nearest)]
     assert len(numbers) < 250, (name, len(numbers))

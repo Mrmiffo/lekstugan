@@ -1853,6 +1853,16 @@ func _test_coloring() -> void:
 	var tower := canvas.area_at(Vector2(330, 700))
 	var sky := canvas.area_at(Vector2(200, 500))
 	_check(tower != sky, "the tower and the sky are different areas")
+	# The rays of the sun can be coloured, apart from the round part and the sky.
+	for sun: Array in [["firedog", 38, 40, 17], ["helicat", 316, 40, 18], ["dragon", 318, 40, 18], ["castle", 38, 40, 17]]:
+		var areas := StencilStore.art(sun[0], "areas").get_image()
+		var middle := Vector2(sun[1], sun[2]) * 4.0
+		var behind := areas.get_pixelv(Vector2i(middle + Vector2.from_angle(PI * 0.625) * sun[3] * 4.0 * 1.6)).r8
+		var round_part := areas.get_pixelv(Vector2i(middle)).r8
+		var rays := {}
+		for ray in 8:
+			rays[areas.get_pixelv(Vector2i(middle + Vector2.from_angle(TAU * ray / 8.0) * sun[3] * 4.0 * 1.4)).r8] = true
+		_check(rays.size() == 1 and not rays.has(behind) and not rays.has(round_part) and behind != round_part, "the sun's rays are an area of their own: " + sun[0])
 	await _tap_node("Color_9")
 	var red := Color(StencilStore.data("castle")["colors"][8])
 	await _color_line(canvas, Vector2(335, 480), Vector2(285, 560), 8)
