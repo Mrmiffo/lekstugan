@@ -554,11 +554,13 @@ func _reject() -> void:
 		_line = null
 	mistake.emit(mistakes)
 	if _reader == null and mistakes % help_after == 0:
-		# From the beginning, in the middle of the paper: what's there already may be what went wrong.
-		_fade_letter()
-		_strokes.clear()
-		_tries = _fresh()
-		_own_way = false
+		# An A that only needs its bar stays, and she's shown the bar. Otherwise it's from the beginning,
+		# in the middle of the paper: what's there already may be what went wrong.
+		if _tries.is_empty() or not _tries[0].is_mostly_done():
+			_fade_letter()
+			_strokes.clear()
+			_tries = _fresh()
+			_own_way = false
 		help()
 
 

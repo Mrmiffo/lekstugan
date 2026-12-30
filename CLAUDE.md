@@ -39,6 +39,8 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 - What's left half done goes away by itself after 2 seconds. Strokes made before the next letter is ready are kept for that one.
 - After any change here, run all four `tests/judge*.gd`. `tests/people.gd` has digits the way different people write them:
   when somebody's digit isn't accepted, add its shape there first.
+- The bar of A, Å, Ä, H, E, F, f and t may be high or low and stick out (`BARS` in `letter_try.gd`): what counts is that it joins or crosses the right lines. Measure with `tests/judge_bars.gd`.
+- When help comes and most of the letter is there, it stays, and only what's missing is shown.
 
 ## Colouring and puzzles
 

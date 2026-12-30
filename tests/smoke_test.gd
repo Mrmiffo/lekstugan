@@ -1,7 +1,7 @@
 extends Node
 ## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
 ## Options after "--":
-##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, letters-bar, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
 ##   --shots=<folder>                save screenshots, and a recording of the sound
 
 const TIMEOUT := 50.0
@@ -78,6 +78,8 @@ func _ready() -> void:
 		await _test_numbers_alone()
 	if _part in ["all", "numbers-own"]:
 		await _test_numbers_own(true)
+	if _part in ["all", "letters-bar"]:
+		await _test_letters_bar()
 	if _part in ["all", "half-done"]:
 		await _test_half_done()
 	if _part in ["all", "numbers-own-alone"]:
@@ -1080,6 +1082,44 @@ func _test_numbers_own(level: bool) -> void:
 
 
 ## Digits that end too early: each is either right or goes away by itself, and never just stays there.
+## An A the way many children make it: an upside down V in one go, and then the bar, wherever it lands.
+func _test_letters_bar() -> void:
+	var game := await _open_writing("Bokstäver")
+	var pad := _find("Pad") as WritingPad
+	for guided in [false, true]:
+		game.guided = guided
+		var how := "with help" if guided else "on her own"
+		for y: float in [38.0, 50.0, 62.0, 74.0, 86.0]:
+			game.start("A")
+			await _wait(0.1)
+			_misses = 0
+			var place := Transform2D(0.0, Vector2(pad._left + 6, 4))
+			await _pen(pad, place * PackedVector2Array([Vector2(0, 100), Vector2(36, 0), Vector2(74, 98)]))
+			await _wait(2.4)
+			_check(pad.strokes().size() == 1 and pad._tries[0].left.size() == 1, "the upside down V stays, %s" % how)
+			await _pen(pad, place * PackedVector2Array([Vector2(36 - y * 0.36 - 10, y), Vector2(36 + y * 0.36 + 12, y + 3)]))
+			await _wait(1.0)
+			_check(_was_done(pad) and _misses == 0, "an A with its bar at %d is done, %s" % [y, how])
+	game.guided = false
+	game.start("A")
+	await _wait(0.1)
+	await _pen(pad, Transform2D(0.0, Vector2(pad._left + 6, 4)) * PackedVector2Array([Vector2(0, 100), Vector2(36, 0), Vector2(74, 98)]))
+	var zigzag := PackedVector2Array()
+	for i in 30:
+		zigzag.append(Vector2(pad._left + 90 + (i % 2) * 60, 5 + i * 3))
+	for i in 3:
+		await _pen(pad, zigzag)
+		await _wait(0.6)
+	_check(pad.is_helping() and pad.strokes().size() == 1, "when help comes, the upside down V is still there")
+	var road := LetterTry._bounds(pad.path())
+	_check(road.size.x > 30 and road.size.y < 12, "and it's the bar that's shown")
+	await _wait(1.2)
+	await _shot("41-letter-bar-help")
+	await _pen(pad, pad.path())
+	await _wait(1.0)
+	_check(_was_done(pad), "with the bar, the A is done")
+
+
 func _test_half_done() -> void:
 	var game := await _open_writing("Siffror")
 	var pad := _find("Pad") as WritingPad

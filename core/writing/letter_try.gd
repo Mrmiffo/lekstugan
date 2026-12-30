@@ -37,6 +37,24 @@ const MARK_REACH := 30.0
 ## Half a line could be the beginning of anything, so that has to fit a bit better.
 ## And the rest of the letter must have room on the paper.
 const HALF := 1.1
+## Bars can be high or low and stick out: what matters is that they join or cross the right lines.
+## For each letter: which stroke the bar is, and the highest and lowest it can be. It either joins the two strokes
+## before it, or is about where the model has it.
+const BARS: Dictionary[String, Dictionary] = {
+	"A": {"stroke": 2, "high": 28.0, "low": 93.0, "joins": true},
+	"Å": {"stroke": 2, "high": 28.0, "low": 93.0, "joins": true},
+	"Ä": {"stroke": 2, "high": 28.0, "low": 93.0, "joins": true},
+	"H": {"stroke": 2, "high": 18.0, "low": 82.0, "joins": true},
+	"E": {"stroke": 2, "high": 22.0, "low": 78.0, "joins": false},
+	"F": {"stroke": 2, "high": 22.0, "low": 82.0, "joins": false},
+	"f": {"stroke": 1, "high": 18.0, "low": 66.0, "joins": false},
+	"t": {"stroke": 1, "high": 18.0, "low": 62.0, "joins": false},
+}
+## How much too short it may be, how far it may stick out, and how much it may slope.
+const BAR_SHORT := 13.0
+const BAR_OUT := 28.0
+const BAR_SLOPE := 0.45
+const BAR_BEND := 9.0
 
 ## The paper to write on.
 static var paper := Rect2(-20, -40, 300, 185)
@@ -101,6 +119,15 @@ func still_missing() -> int:
 	return count
 
 
+## Most of it is there, only whole lines are left and they have room: it's worth keeping when she needs help.
+func is_mostly_done() -> bool:
+	var all := 0
+	for part in LetterShapes.parts(letter):
+		all += part.points.size()
+	return begun and not left.is_empty() and not stopped_short() and still_missing() * 2 < all \
+			and left.all(func(part: LetterShapes.Part) -> bool: return paper.encloses(_bounds(place(part.points))))
+
+
 ## Finished, but with fewer lines than it usually has, or not looking much like it yet.
 ## She may be about to add something.
 func may_go_on() -> bool:
@@ -126,6 +153,8 @@ func judge(stroke: PackedVector2Array) -> Dictionary:
 		return mark
 	if reach < 8.0 and _ink.is_empty():
 		return {"cost": INF}
+	if _is_bar(stroke):
+		return {"cost": 0.5, "mark": left[0]}
 	var ink := _ink.duplicate()
 	ink.append(stroke)
 	var fit := _shape.fit(ink, pose if begun else Transform2D.IDENTITY, begun)
@@ -146,6 +175,15 @@ func take(result: Dictionary) -> void:
 	for part in LetterShapes.parts(letter):
 		if part.kind in [Kind.DOT, Kind.RING] and not _marks.has(part):
 			left.append(part)
+	if BARS.has(letter):
+		# The lines it joins cover a little of the bar, but it's either there or not.
+		var bar := _bar()
+		for i in range(left.size() - 1, -1, -1):
+			if left[i].stroke == bar.stroke:
+				if _marks.has(bar):
+					left.remove_at(i)
+				else:
+					left[i] = bar
 
 
 ## She has followed the first part that was left.
@@ -181,6 +219,53 @@ func _judge_mark(stroke: PackedVector2Array, at: Vector2, reach: float) -> Dicti
 		if cost < best["cost"]:
 			best = {"cost": cost, "mark": part}
 	return best
+
+
+func _bar() -> LetterShapes.Part:
+	for part in LetterShapes.parts(letter):
+		if part.stroke == BARS[letter]["stroke"]:
+			return part
+	return null
+
+
+## Whether this is the bar, when that's what comes next.
+func _is_bar(stroke: PackedVector2Array) -> bool:
+	if not begun or left.is_empty() or not BARS.has(letter) or left[0] != _bar():
+		return false
+	var about := BARS[letter]
+	var line := pose.affine_inverse() * stroke
+	var from := line[0]
+	var to := line[-1]
+	if from.x > to.x:
+		from = line[-1]
+		to = line[0]
+	var wide := to.x - from.x
+	if wide < 8.0 or absf(to.y - from.y) > wide * BAR_SLOPE:
+		return false
+	for at in line:
+		if absf(at.y - lerpf(from.y, to.y, (at.x - from.x) / wide)) > BAR_BEND or at.x < from.x - BAR_BEND or at.x > to.x + BAR_BEND:
+			return false
+	var y := (from.y + to.y) / 2.0
+	if y < about["high"] or y > about["low"]:
+		return false
+	var first := left[0].points[0].x
+	var last := left[0].points[-1].x
+	if about["joins"]:
+		var parts := LetterShapes.parts(letter)
+		first = _across_at(parts[0].points, y)
+		last = _across_at(parts[1].points, y)
+	# It can't be so short that it doesn't get anywhere.
+	return wide > (last - first) * 0.5 and from.x > first - BAR_OUT and from.x < first + BAR_SHORT \
+			and to.x < last + BAR_OUT and to.x > last - BAR_SHORT * (1.0 if about["joins"] else 1.6)
+
+
+## Where a line is at this height.
+static func _across_at(line: PackedVector2Array, y: float) -> float:
+	var best := line[0]
+	for at in line:
+		if absf(at.y - y) < absf(best.y - y):
+			best = at
+	return best.x
 
 
 static func _middle(points: PackedVector2Array) -> Vector2:
