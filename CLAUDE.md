@@ -71,6 +71,7 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 - `hint()` always shows what comes next: the test `night-all` plays the whole game by only doing what the hand shows.
 - The animals share one body, so all clothes fit all of them. They are animals on purpose: they change clothes and sit on the toilet.
 - The end is calm: dark, stars to touch and a lullaby, no fanfare.
+- Close-up faces must be friendly: a smile with white teeth, not a dark, wide open mouth. That was scary.
 
 ## Testing
 

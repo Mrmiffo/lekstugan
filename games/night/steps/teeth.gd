@@ -2,10 +2,10 @@ extends NightStep
 ## Toothpaste on the brush, brush all the teeth, and rinse.
 
 const FACE_AT := Vector2(790, 545)
-## Pixels for each unit of the face, which is 200 x 180.
+## Pixels for each unit of the face, which is 200 x 180, with 40 more above for the ears.
 const UNIT := 5.4
 const BRUSH_AT := Vector2(1310, 850)
-const MOUTH := Vector2(100, 131)
+const MOUTH := Vector2(100, 132)
 
 var foam: Array[Node2D] = []
 var dirt: Array[Node2D] = []
@@ -18,16 +18,16 @@ var _glass: Sprite2D
 
 
 func start() -> void:
-	_face = add_picture(look["who"] + "_open", FACE_AT, 180 * UNIT)
+	_face = add_picture(look["who"] + "_open", FACE_AT - Vector2(0, 20) * UNIT, 220 * UNIT)
 	# Upper and lower teeth. Everything lands on another tooth each time.
 	var teeth: Array[Vector2] = []
-	for i in 6:
-		teeth.append(Vector2(65 + 14 * i, 108))
-	for i in 4:
-		teeth.append(Vector2(79 + 14 * i, 156))
+	for i in 5:
+		teeth.append(Vector2(62 + 19 * i, 124))
+		if i in [1, 2, 3]:
+			teeth.append(Vector2(62 + 19 * i, 147))
 	teeth.shuffle()
 	for i in 8:
-		var spot := add_picture("dirt_%d" % (i % 3 + 1), on_face(teeth[i]), randf_range(78, 92))
+		var spot := add_picture("dirt_%d" % (i % 3 + 1), on_face(teeth[i]), randf_range(84, 98))
 		spot.rotation = randf_range(-0.5, 0.5)
 		dirt.append(spot)
 	_tube = add_picture("tube", Vector2(1480, 380), 370)
@@ -71,7 +71,7 @@ func _squeeze() -> void:
 
 
 func rubbing(at: Vector2, is_on_mark: bool) -> void:
-	var mouth := Rect2(on_face(Vector2(47, 96)), Vector2(106, 70) * UNIT)
+	var mouth := Rect2(on_face(Vector2(52, 108)), Vector2(96, 48) * UNIT)
 	if not is_on_mark and not mouth.has_point(at):
 		return
 	Sounds.hold("brush", 0.9)
@@ -104,17 +104,18 @@ func _drink() -> void:
 	if not await after(0.55):
 		return
 	flow("bubble", 1.1)
+	_face.texture = load(NightPal.ART % (look["who"] + "_rinse"))
 	var wobble := _face.create_tween()
 	for side: float in [0.035, -0.035, 0.035, -0.035, 0.0]:
 		wobble.tween_property(_face, "rotation", side, 0.2).set_trans(Tween.TRANS_SINE)
 	for bubble in foam:
-		fade_away(bubble, randf_range(0.4, 1.0))
+		fade_away(bubble, randf_range(0.1, 0.4))
 	foam.clear()
 	if not await after(1.1):
 		return
 	_glass.create_tween().tween_property(_glass, "rotation", 0.0, 0.3)
 	_go_to(_glass, Vector2(1730, 420))
 	_face.texture = load(NightPal.ART % (look["who"] + "_grin"))
-	twinkle([on_face(Vector2(70, 122)), on_face(Vector2(104, 132)), on_face(Vector2(136, 120))])
+	twinkle([on_face(Vector2(68, 122)), on_face(Vector2(102, 140)), on_face(Vector2(136, 120))])
 	if await after(1.0):
 		finish()

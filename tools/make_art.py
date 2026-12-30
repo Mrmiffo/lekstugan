@@ -504,24 +504,21 @@ def night():
                 look.append(l('M44 64 L33 62 M44 69 L34 71 M84 64 L95 62 M84 69 L94 71', INK, 2.2))
             art(f'{name}_{mood}', *parts, '<g class="face">' + ''.join(look) + '</g>', **pal)
 
-        # The face up close, with the mouth wide open, and with clean teeth.
-        for mood in ('open', 'grin'):
-            eyes = ''
+        # The face up close: saying "iii" to show all its teeth, with water in its cheeks, and with clean teeth.
+        # No dark, wide open mouth: that was scary.
+        for mood in ('open', 'rinse', 'grin'):
+            eyes, cheek = '', (13, 9)
             for k in (-1, 1):
-                x = 100 + k * 34
-                eyes += e(x, 66, 9, 11.5, INK, N) + e(x + 3, 62, 3.6, 4.2, '#ffffff', N) if mood == 'open' else l(f'M{x - 10} 70 Q{x} 53 {x + 10} 70', INK, 6)
-            if mood == 'open':
-                # Flat above and round below: a happy mouth, not a shouting one.
-                lips = 'M58 92 L142 92 Q155 92 154 106 Q150 164 100 164 Q50 164 46 106 Q45 92 58 92Z'
-                mouth = p(lips, '#a83252') + e(100, 142, 30, 14, '#ff8fa3', N)
-                mouth += ''.join(r(58 + 14 * i, 94 if 0 < i < 5 else 96, 14, 21 if 0 < i < 5 else 15, 5, '#ffffff', line('#b9aecb', 2)) for i in range(6))
-                mouth += ''.join(r(72 + 14 * i, 145 if 0 < i < 3 else 143, 14, 15, 5, '#ffffff', line('#b9aecb', 2)) for i in range(4))
-                mouth += p(lips, 'none')
-                mouth += ''.join(l(f'M{100 + k * 23} 42 Q{100 + k * 35} 34 {100 + k * 46} 42', INK, 5) for k in (-1, 1))
+                x = 100 + k * 33
+                eyes += e(x, 68, 10, 12.5, INK, N) + e(x + 3.2, 63.5, 4.4, 5, '#ffffff', N) + e(x - 3.5, 73, 2.2, 2.4, '#ffffff', N) if mood == 'open' else l(f'M{x - 10} 72 Q{x} 55 {x + 10} 72', INK, 6)
+            if mood == 'rinse':
+                cheek = (19, 17)
+                mouth = e(100, 118, 8, 6.5, '#e8748a', line(INK, 5))
             else:
-                mouth = p('M54 104 Q100 118 146 104 Q142 150 100 150 Q58 150 54 104Z', '#ffffff') + l('M58 124 Q100 138 142 124 M76 111 L78 146 M100 114 L100 150 M124 111 L122 146', '#b9aecb', 3)
+                lips = 'M58 102 Q100 114 142 102 Q151 101 150 110 C146 138 127 154 100 154 C73 154 54 138 50 110 Q49 101 58 102Z'
+                mouth = p(lips, '#ffffff') + l('M57 126 Q100 139 143 126 M71 110 L73 143 M90 112 L90.5 150 M110 112 L109.5 150 M129 110 L127 143', '#d9d1e8', 2.6) + p(lips, 'none')
             whiskers = l('M34 104 L10 98 M34 116 L11 120 M166 104 L190 98 M166 116 L189 120', INK, 4) if name == 'cat' else ''
-            art(f'{name}_{mood}', f'<g transform="translate(0 4)">' + ears(name, 100, 98, 1.85 if name == 'rabbit' else 2.15) + e(100, 98, 84, 72, fur) + stripes(name, 100, 94, 2.0) + e(100, 122, 64, 46, light, N) + '<g class="face">' + ''.join(e(100 + k * 66, 92, 10, 7, pink, N) for k in (-1, 1)) + eyes + e(100, 82, 9, 6, INK, N) + whiskers + '</g>' + mouth + '</g>', w=200, h=180, k=5, folder=folder)
+            art(f'{name}_{mood}', f'<g transform="translate(0 44)">' + ears(name, 100, 98, 2.15) + e(100, 98, 84, 72, fur) + stripes(name, 100, 94, 2.0) + e(100, 122, 64, 46, light, N) + '<g class="face">' + ''.join(e(100 + k * 61, 95, *cheek, pink, N) for k in (-1, 1)) + eyes + e(100, 82, 9, 6, INK, N) + whiskers + '</g>' + mouth + '</g>', w=200, h=220, k=5, folder=folder)
 
         # The paws over the basin, seen from above. The sleeves are those of the shirt.
         shirt = {'bear': '#4bb58a', 'rabbit': '#ff8fab', 'cat': '#5b8def'}[name]
