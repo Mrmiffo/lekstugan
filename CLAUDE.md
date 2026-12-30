@@ -83,7 +83,6 @@ Set `parts="menu soup"` to run only some. Look at the screenshots too: they have
     <Godot console exe> --headless --path . --export-debug Android build/lekstugan.apk
 
 - Needs the export templates, JDK 17 and the Android SDK, set in Godot's editor settings.
-- Raise `version/code` and `version/name` in `export_presets.cfg` for each build that goes to a phone.
 - An update only installs over the old app if it's signed with the same key: Godot's `debug.keystore`, which isn't in the repository.
   Uninstalling the app deletes the drawings.
 - An Android emulator has to be started with `-feature GLESDynamicVersion -gpu host`, or the app crashes at start.
