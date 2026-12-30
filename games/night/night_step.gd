@@ -64,6 +64,8 @@ func add_picture(art: String, at: Vector2, height: float) -> Sprite2D:
 
 func add_toy(art: String, at: Vector2, height: float) -> Sprite2D:
 	var toy := add_picture(art, at, height)
+	if art == "duck":
+		toy.set_meta("sound", "quack")
 	toys.append(toy)
 	return toy
 
@@ -131,6 +133,8 @@ func press(at: Vector2) -> void:
 		# By the handle, or anywhere: then it comes to her finger.
 		_offset = _tool.position - at
 		if not Rect2(_tool.position + Vector2(-120, -130), Vector2(720, 260)).has_point(at):
+			if _touch_toy_at(at):
+				return
 			_offset = Vector2.ZERO
 		_tool_held = true
 		_tool.z_index = 10
@@ -153,19 +157,28 @@ func press(at: Vector2) -> void:
 		_spot_action = Callable()
 		action.call()
 		return
-	for toy in toys:
-		if toy.visible and at.distance_to(toy.position) < 130.0:
-			touch_toy(toy)
-			return
+	if _touch_toy_at(at):
+		return
 	if pal and pal.visible and at.distance_to(pal.position) < pal.scale.y * 70.0:
 		pal.hop()
 		Sounds.play("pop", 1.2)
 
 
+func _touch_toy_at(at: Vector2) -> bool:
+	for toy in toys:
+		if toy.visible and at.distance_to(toy.position) < 130.0:
+			touch_toy(toy)
+			return true
+	return false
+
+
 func touch_toy(toy: Node2D) -> void:
 	if not toy.has_meta("size"):
 		toy.set_meta("size", toy.scale.x)
-	Sounds.play("pop", 1.3)
+	if toy.has_meta("sound"):
+		Sounds.play(toy.get_meta("sound"))
+	else:
+		Sounds.play("pop", 1.3)
 	pop(toy, toy.get_meta("size"))
 
 

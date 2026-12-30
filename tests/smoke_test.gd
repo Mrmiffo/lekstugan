@@ -2707,6 +2707,7 @@ func _test_night_bath() -> void:
 	var toilet := game.step
 	await _drag_along(game, [toilet.pal.position, Vector2(1000, 500)])
 	_check(not toilet.busy and toilet.pal.position == toilet.PAL_AT, "the lid comes first")
+	await _check_duck(game, Vector2(1700, 900))
 	await _follow_hint(game)
 	await _wait(0.2)
 	await _follow_hint(game)
@@ -2726,6 +2727,8 @@ func _test_night_bath() -> void:
 	await _shot("140-night-hands")
 	var hands := game.step
 	_check(hands.germs.size() == 6, "germs to wash away")
+	await _check_duck(game, Vector2(1370, 560))
+	_check(hands._tool.position == hands._tool_home, "and the soap stays where it is")
 	while hands._tool != null:
 		await _follow_hint(game)
 		if hands.germs.size() in [2, 3, 4]:
@@ -2735,12 +2738,29 @@ func _test_night_bath() -> void:
 	await _wait(0.6)
 	await _shot("142-night-water")
 	await _until(func() -> bool: return not hands.busy, 4.0)
+	var hangs_at: Vector2 = hands._towel.position
+	hands.press(hangs_at)
+	hands.drag(hangs_at + Vector2(330, 120))
+	await _wait(0.1)
+	_check(hands._towel.position.distance_to(hangs_at) > 300.0 and hands._rack.position == hangs_at, "the towel comes along, and the rack stays on the wall")
+	await _shot("143-night-rack")
+	hands.drag(hangs_at)
+	hands.release(hangs_at)
+	await _wait(0.5)
+	_check(hands._towel.position.distance_to(hangs_at) < 2.0, "let go, it hangs there again")
 	await _follow_hint(game)
 	await _wait(0.5)
 	await _shot("143-night-towel")
 	await _until(func() -> bool: return game.index == 3, 5.0)
 	_check(game.index == 3, "and then to the bedroom")
 	_heard(["squeeze", "brush", "slurp", "bubble", "sparkle", "door", "cloth", "pour", "plop", "paper", "flush", "right", "done"])
+
+
+func _check_duck(game: Node, at: Vector2) -> void:
+	Sounds.count.erase("quack")
+	Sounds.count.erase("pop")
+	await _tap(_at(game, at))
+	_check(Sounds.count.get("quack", 0) == 1 and Sounds.count.get("pop", 0) == 0, "the duck says quack, and nothing else")
 
 
 func _test_night_bed() -> void:

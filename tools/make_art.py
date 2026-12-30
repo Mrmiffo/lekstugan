@@ -566,7 +566,9 @@ def night():
     art('soap', r(8, 16, 112, 72, 30, '#ff9dbb'), e(64, 52, 42, 24, '#ffc2d4', N), face(64, 48, 1.1), w=128, h=100, **big)
     for n, c in ((1, '#9bd15a'), (2, '#b98ae6'), (3, '#ffb347')):
         art(f'germ_{n}', ''.join(l(f'M64 64 L{64 + 52 * math.cos(a):.0f} {64 + 52 * math.sin(a):.0f}', INK, 15) + l(f'M64 64 L{64 + 52 * math.cos(a):.0f} {64 + 52 * math.sin(a):.0f}', c, 6) for a in [math.tau * i / 7 + n for i in range(7)]), e(64, 64, 38, 36, c), face(64, 60, 1.2, 'open'), k=2, folder=folder)
-    art('towel', r(4, 6, 112, 12, 6, '#c9bfe0'), r(16, 12, 88, 116, 10, '#ffd97a'), l('M20 100 L100 100 M20 110 L100 110', '#ff9f45', 5), heart(60, 56, 0.26, '#ff7fa5'), w=120, h=134, **big)
+    # The same size, so that the towel hangs right when both are in the same place
+    art('towel_rack', r(4, 6, 112, 12, 6, '#c9bfe0'), w=120, h=134, **big)
+    art('towel', r(16, 4, 88, 124, 10, '#ffd97a'), l('M20 100 L100 100 M20 110 L100 110', '#ff9f45', 5), heart(60, 56, 0.26, '#ff7fa5'), w=120, h=134, **big)
     art('mirror', r(8, 8, 224, 144, 34, '#ffc48f'), r(24, 22, 192, 116, 22, '#d8f1fb', thin), l('M56 104 L96 54 M80 112 L104 82', '#ffffff', 9), w=240, h=160, **big)
     art('duck', p('M20 74 Q6 58 12 44 Q28 58 46 54 Q36 14 68 12 Q98 12 98 44 Q114 58 108 82 Q100 106 62 106 Q28 106 20 74Z', '#ffd23f'), p('M94 34 L122 40 Q118 54 96 50Z', '#ff9f1c'), '<g class="face">' + e(80, 34, 5, 6.5, INK, N) + e(81.5, 31.5, 2, 2.3, '#ffffff', N) + e(72, 48, 6, 4, '#ff9f45', N) + '</g>', l('M42 76 Q58 92 76 78', '#d99a00', 5), w=128, h=112, **big)
 

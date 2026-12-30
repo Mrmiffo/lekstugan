@@ -10,6 +10,7 @@ var germs: Array[Node2D] = []
 
 var _soap: Sprite2D
 var _towel: Sprite2D
+var _rack: Sprite2D
 var _paws: Sprite2D
 
 
@@ -18,7 +19,9 @@ func start() -> void:
 	add_picture("faucet", SPOUT + Vector2(-180, -5), 460)
 	add_picture("basin", Vector2(960, 850), 560)
 	add_toy("duck", Vector2(1370, 560), 170)
-	_towel = add_picture("towel", Vector2(270, 400), 480)
+	# The rack stays on the wall when she takes the towel.
+	_rack = add_picture("towel_rack", Vector2(270, 400), 480)
+	_towel = add_picture("towel", _rack.position, 480)
 	toys.append(_towel)
 	_paws = add_picture(look["who"] + "_paws", PAWS_AT, 170 * UNIT)
 	for i in 6:
@@ -111,7 +114,7 @@ func _dry() -> void:
 		_towel.create_tween().tween_property(_towel, "position:x", PAWS_AT.x + side, 0.25).set_trans(Tween.TRANS_SINE)
 		if not await after(0.3):
 			return
-	_go_to(_towel, Vector2(270, 400))
+	_go_to(_towel, _rack.position)
 	twinkle([paw(-1.0), paw(1.0)])
 	if await after(0.8):
 		finish()

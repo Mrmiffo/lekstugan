@@ -157,6 +157,24 @@ def meow():
     return x * np.minimum(t / .06, 1) * np.minimum((seconds - t) / .16, 1).clip(0)
 
 
+def quack(rng):
+    """A buzzing voice through a beak that opens fast (qua) and shuts at once (ck)."""
+    seconds = .23
+    t = time(seconds)
+    u = t / seconds
+    hz = 250 + 90 * np.sin(np.pi * np.minimum(u * 1.5, 1)) - 60 * u
+    phase = 2 * np.pi * np.cumsum(hz) / SR
+    opening = np.minimum(t / .07, 1) ** .7
+    x = np.zeros(len(t))
+    for n in range(1, 25):
+        f = n * hz
+        loud = sum(much * np.exp(-((f - at) / wide) ** 2) for at, wide, much in (
+            (500 + 550 * opening, 260, 1), (900 + 850 * opening, 330, .8), (2900, 500, .4)))
+        x += (loud + .05) * np.sin(n * phase) / n ** .3
+    x *= np.minimum(t / .012, 1) * np.minimum((seconds - t) / .025, 1).clip(0) * (1 - .35 * u)
+    return mix((0, x / np.abs(x).max()), (seconds + .012, .22 * noise(rng, .035, 1200, 4000) * hit(.035, .008)))
+
+
 def yawn(rng):
     """Aaah: up, and then slowly down, with a lot of breath in it."""
     seconds = 1.2
@@ -211,6 +229,7 @@ EFFECTS = {
     "cloth": ("Clothes on and off, and the towel", .28, lambda r: mix((0, noise(r, .2, 900, 4500) * np.sin(np.pi * time(.2) / .2) ** 2), (.15, .7 * noise(r, .22, 700, 3500) * np.sin(np.pi * time(.22) / .22) ** 2))),
     "flush": ("The toilet", .34, lambda r: mix((0, noise(r, 2.1, 300, 2600) * np.minimum(time(2.1) / .12, 1) * np.exp(-time(2.1) / .8) * (.8 + .2 * np.sin(2 * np.pi * 7 * time(2.1)))),
                                              (1.0, .5 * drops(r, 1.0, 30, 220, 560) * np.sin(np.pi * time(1.0))))),
+    "quack": ("The rubber duck", .34, lambda r: quack(r)),
     "yawn": ("Somebody is sleepy", .30, lambda r: yawn(r)),
     # Kitchen
     "egg_tap": ("Tapping the egg", .38, lambda r: mix((0, .8 * noise(r, .04, 1500, 6000) * hit(.04, .006)), (0, slide(1250, 900, .05, .014)))),
