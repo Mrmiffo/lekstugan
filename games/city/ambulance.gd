@@ -42,15 +42,20 @@ func make_map() -> CityMap:
 			var at := Vector2i(x, y)
 			if not new_map.streets.has(at) and not new_map.neighbours(at).is_empty():
 				places.append(at)
-	person_at = _far_from(new_map, _start, places)
+	person_at = _far_from(new_map, [_start], places)
 	places.erase(person_at)
-	hospital_at = _far_from(new_map, new_map.neighbours(person_at)[0], places)
+	# The car can stop on any side of the person.
+	hospital_at = _far_from(new_map, new_map.neighbours(person_at), places)
 	return new_map
 
 
-## Any place that is far enough away, or else the one that is furthest.
-func _far_from(on: CityMap, from: Vector2i, places: Array[Vector2i]) -> Vector2i:
-	var far := on.distances(from)
+## Any place that is far enough away from all of these, or else the one that is furthest.
+func _far_from(on: CityMap, from: Array[Vector2i], places: Array[Vector2i]) -> Vector2i:
+	var far := on.distances(from[0])
+	for other in from.slice(1):
+		var steps := on.distances(other)
+		for at: Vector2i in steps:
+			far[at] = mini(far[at], steps[at])
 	places.shuffle()
 	var best := places[0]
 	var most := -1

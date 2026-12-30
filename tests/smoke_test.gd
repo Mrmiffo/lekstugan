@@ -2506,7 +2506,26 @@ func _until(what: Callable, seconds: float) -> void:
 		await _wait(0.05)
 
 
+## From wherever the ambulance can stop at the person, there must be a drive to the hospital.
+func _check_hospital_far(level: String) -> void:
+	var maker: CityGame = load("res://games/city/ambulance.gd").new()
+	maker.level = level
+	var near := 0
+	var shortest := 99
+	for i in 300:
+		var map: CityMap = maker.make_map()
+		for stop: Vector2i in map.neighbours(maker.person_at):
+			var far := map.distances(stop)
+			for beside: Vector2i in map.neighbours(maker.hospital_at):
+				shortest = mini(shortest, far[beside])
+				near += int(far[beside] < 3)
+		map.free()
+	maker.free()
+	_check(near == 0, "the hospital is never next door (%d of 300 cities, at least %d squares)" % [near, shortest])
+
+
 func _test_ambulance(level: String, first: int, last: int) -> void:
+	_check_hospital_far(level)
 	var game := await _open_city("Ambulans", level)
 	var people := {}
 	var helped := {}
@@ -2551,6 +2570,8 @@ func _test_ambulance(level: String, first: int, last: int) -> void:
 				_check(care._hand.visible, "a hand shows how")
 				await _shot("123-ambulance-hint")
 		for sore: String in game.sores:
+			# The thought grows from small.
+			await _until(func() -> bool: return care._wish.scale.x * care._wish.texture.get_width() > 100.0, 1.0)
 			_check(care.left[0] == sore and care._wish.texture == care._things[CareView.SORES[sore]["thing"]].texture
 					and care._wish.is_visible_in_tree() and care._wish.scale.x * care._wish.texture.get_width() > 60.0, "they think of what helps against: " + sore)
 			_check(not game.map.visible, "the city is out of the way")
