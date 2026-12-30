@@ -103,4 +103,4 @@ Set `parts="menu soup"` to run only some. On Windows it runs in Git Bash. Look a
 
 The version in `export_presets.cfg` (code and name) is raised once for each push to GitHub, just before it, and not for every change:
 everything since the last push goes into the same version. Builds in between keep the number, and can still be installed over each other.
-The code may be further ahead than the name, but it must never go down: then the app no longer installs over an older one.
+Code and name go together: 0.10 has code 10, 0.11 gets 11. The code must never be lower than on a phone that has the app: then the update doesn't install.
