@@ -2776,6 +2776,8 @@ func _test_night_bed() -> void:
 	await _wait(2.2)
 	_check(bed.is_asleep and game._dark.color.a > 0.5, "good night")
 	await _shot("153-night-asleep")
+	await _wait(NightGame.HINT_AFTER)
+	_check(bed.hint().is_empty() and not game._hand.visible, "nothing more she has to do")
 	Sounds.count.erase("sparkle")
 	await _tap(_at(game, bed.STARS[3]))
 	_check(Sounds.count.get("sparkle", 0) == 1, "the stars can be touched")

@@ -12,7 +12,7 @@ const FOLDED := 0.5
 const LAMP_AT := Vector2(1600, 560)
 const TOYS := ["teddy", "toy_dino", "toy_octopus"]
 const STARS := [Vector2(150, 150), Vector2(330, 90), Vector2(480, 230), Vector2(110, 470), Vector2(400, 480), Vector2(190, 760),
-		Vector2(1420, 110), Vector2(1440, 420), Vector2(1810, 480), Vector2(1840, 90), Vector2(1830, 720)]
+		Vector2(1365, 130), Vector2(1420, 430), Vector2(1810, 480), Vector2(1840, 90), Vector2(1830, 720)]
 ## The night is over when she hasn't touched anything for this long.
 const SLEEP := 6.5
 ## How dark it is with the lamp on, compared to without.
@@ -163,9 +163,8 @@ func _light_out() -> void:
 	is_asleep = true
 	_add_glow()
 	_set_lamp(false)
-	# These shine in the dark.
-	var moon := add_picture("moon", Vector2(1630, 180), 130)
-	moon.z_index = 32
+	# These shine in the dark. The moon is up in the sky, inside one of the panes.
+	add_picture("moon", _window.position + Vector2(66, -66), 96).z_index = 32
 	toys.clear()
 	for at: Vector2 in STARS:
 		var star := add_picture("moon", at, 60)
@@ -247,11 +246,9 @@ func _set_lamp(on: bool) -> void:
 	add_spot(LAMP_AT, 190.0, func() -> void: _set_lamp(not is_lamp_on))
 
 
-## In the dark the hand shows the lamp. When it's on, everything is fine as it is.
+## That the lamp can be turned on again is for her to find out: nothing has to be done now.
 func hint() -> PackedVector2Array:
-	if is_asleep and is_lamp_on:
-		return []
-	return _hint_to_bed()
+	return PackedVector2Array() if is_asleep else _hint_to_bed()
 
 
 func _snore() -> void:
