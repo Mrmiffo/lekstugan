@@ -454,11 +454,163 @@ def ambulance():
     art('bubble', blobs([(64, 40, 30), (36, 52, 26), (92, 52, 26), (48, 74, 27), (80, 74, 27)], '#ffffff', INK, 4), e(104, 106, 9, 8, '#ffffff', line(INK, 4)), e(120, 118, 5, 5, '#ffffff', line(INK, 3.5)), k=3, folder=folder)
 
 
+def night():
+    """Getting ready for bed: three animals, all with the same body so that all clothes fit, and what they need."""
+    folder = 'games/night/art'
+    pal = dict(w=128, h=176, k=5, folder=folder)
+    big = dict(k=3, folder=folder)
+    thin = line(INK, 4)
+    heart = lambda x, y, s, c='#ff5d8f', edge=N: f'<g transform="translate({x - 64 * s:.2f} {y - 62 * s:.2f}) scale({s})">' + p(HEART, c, edge) + '</g>'
+    animals = {
+        'bear': ('#d79a5f', '#fbe3c0', '#ff9f8a'),
+        'rabbit': ('#e6def3', '#ffffff', '#ffa9c2'),
+        'cat': ('#ffae57', '#fff0dc', '#ff9f8a'),
+    }
+
+    def ears(name, x, y, s):
+        """Behind the head, whose middle this is."""
+        fur, light, pink = animals[name]
+        if name == 'bear':
+            return ''.join(e(x + k * 28 * s, y - 25 * s, 13 * s, 13 * s, fur) + e(x + k * 28 * s, y - 25 * s, 6.5 * s, 6.5 * s, light, N) for k in (-1, 1))
+        if name == 'rabbit':
+            return ''.join(f'<g transform="rotate({k * 9} {x + k * 17 * s:.1f} {y - 20 * s:.1f})">' + e(x + k * 17 * s, y - 31 * s, 9.5 * s, 18 * s, fur) + e(x + k * 17 * s, y - 30 * s, 4.5 * s, 12 * s, pink, N) + '</g>' for k in (-1, 1))
+        return ''.join(p(f'M{x + k * 34 * s:.1f} {y - 6 * s:.1f} L{x + k * 32 * s:.1f} {y - 42 * s:.1f} L{x + k * 8 * s:.1f} {y - 26 * s:.1f}Z', fur)
+            + p(f'M{x + k * 28 * s:.1f} {y - 18 * s:.1f} L{x + k * 27 * s:.1f} {y - 33 * s:.1f} L{x + k * 16 * s:.1f} {y - 25 * s:.1f}Z', pink, N) for k in (-1, 1))
+
+    def stripes(name, x, y, s):
+        if name != 'cat':
+            return ''
+        return l(f'M{x} {y - 28 * s:.1f} L{x} {y - 18 * s:.1f} M{x - 9 * s:.1f} {y - 26 * s:.1f} L{x - 8 * s:.1f} {y - 19 * s:.1f} M{x + 9 * s:.1f} {y - 26 * s:.1f} L{x + 8 * s:.1f} {y - 19 * s:.1f}', '#dd7f22', 4 * s)
+
+    for name, (fur, light, pink) in animals.items():
+        limb = lambda d, wide=13: l(d, INK, wide + 9) + l(d, fur, wide)
+        tail = l('M84 128 Q116 134 112 104 Q110 92 118 88', INK, 17) + l('M84 128 Q116 134 112 104 Q110 92 118 88', fur, 8) if name == 'cat' else ''
+        art(name + '_body', tail, limb('M54 126 L54 156'), limb('M74 126 L74 156'), ''.join(e(x, 163, 13, 8.5, fur) for x in (51, 77)),
+            limb('M47 95 L29 119'), limb('M81 95 L99 119'), r(42, 80, 44, 56, 20, fur), e(64, 112, 14, 17, light, N), **pal)
+        for mood in ('smile', 'happy', 'sleep', 'yawn'):
+            parts = [ears(name, 64, 54, 1), e(64, 54, 36, 30, fur), stripes(name, 64, 54, 1), e(64, 65, 17, 12, light, N)]
+            look = [e(64 + k * 25, 63, 6, 4, pink, N) for k in (-1, 1)]
+            for k in (-1, 1):
+                x = 64 + k * 15
+                if mood == 'smile':
+                    look += [e(x, 52, 4.8, 6.2, INK, N), e(x + 1.5, 49.8, 1.9, 2.2, '#ffffff', N)]
+                elif mood == 'happy':
+                    look.append(l(f'M{x - 5} 54 Q{x} 45 {x + 5} 54', INK, 3.6))
+                else:
+                    look.append(l(f'M{x - 5} 51 Q{x} 57 {x + 5} 51', INK, 3.6))
+            look.append(e(64, 59.5, 4.6, 3.3, INK, N))
+            look.append(e(64, 70, 6.5, 6.5, '#c9304f', line(INK, 3)) if mood == 'yawn' else l('M57 65 Q60.5 70 64 65.5 Q67.5 70 71 65', INK, 3.2))
+            if name == 'cat':
+                look.append(l('M44 64 L33 62 M44 69 L34 71 M84 64 L95 62 M84 69 L94 71', INK, 2.2))
+            art(f'{name}_{mood}', *parts, '<g class="face">' + ''.join(look) + '</g>', **pal)
+
+        # The face up close, with the mouth wide open, and with clean teeth.
+        for mood in ('open', 'grin'):
+            eyes = ''
+            for k in (-1, 1):
+                x = 100 + k * 34
+                eyes += e(x, 66, 9, 11.5, INK, N) + e(x + 3, 62, 3.6, 4.2, '#ffffff', N) if mood == 'open' else l(f'M{x - 10} 70 Q{x} 53 {x + 10} 70', INK, 6)
+            if mood == 'open':
+                # Flat above and round below: a happy mouth, not a shouting one.
+                lips = 'M58 92 L142 92 Q155 92 154 106 Q150 164 100 164 Q50 164 46 106 Q45 92 58 92Z'
+                mouth = p(lips, '#a83252') + e(100, 142, 30, 14, '#ff8fa3', N)
+                mouth += ''.join(r(58 + 14 * i, 94 if 0 < i < 5 else 96, 14, 21 if 0 < i < 5 else 15, 5, '#ffffff', line('#b9aecb', 2)) for i in range(6))
+                mouth += ''.join(r(72 + 14 * i, 145 if 0 < i < 3 else 143, 14, 15, 5, '#ffffff', line('#b9aecb', 2)) for i in range(4))
+                mouth += p(lips, 'none')
+                mouth += ''.join(l(f'M{100 + k * 23} 42 Q{100 + k * 35} 34 {100 + k * 46} 42', INK, 5) for k in (-1, 1))
+            else:
+                mouth = p('M54 104 Q100 118 146 104 Q142 150 100 150 Q58 150 54 104Z', '#ffffff') + l('M58 124 Q100 138 142 124 M76 111 L78 146 M100 114 L100 150 M124 111 L122 146', '#b9aecb', 3)
+            whiskers = l('M34 104 L10 98 M34 116 L11 120 M166 104 L190 98 M166 116 L189 120', INK, 4) if name == 'cat' else ''
+            art(f'{name}_{mood}', f'<g transform="translate(0 4)">' + ears(name, 100, 98, 1.85 if name == 'rabbit' else 2.15) + e(100, 98, 84, 72, fur) + stripes(name, 100, 94, 2.0) + e(100, 122, 64, 46, light, N) + '<g class="face">' + ''.join(e(100 + k * 66, 92, 10, 7, pink, N) for k in (-1, 1)) + eyes + e(100, 82, 9, 6, INK, N) + whiskers + '</g>' + mouth + '</g>', w=200, h=180, k=5, folder=folder)
+
+        # The paws over the basin, seen from above. The sleeves are those of the shirt.
+        shirt = {'bear': '#4bb58a', 'rabbit': '#ff8fab', 'cat': '#5b8def'}[name]
+        trousers = {'bear': '#5b7fd0', 'rabbit': '#8f7fe0', 'cat': '#e05f6e'}[name]
+        art(name + '_paws', ''.join(f'<g transform="rotate({k * -14} {120 + k * 52} 90)">' + r(120 + k * 52 - 25, 70, 50, 100, 12, fur) + e(120 + k * 52, 56, 38, 42, fur)
+            + l(f'M{120 + k * 52 - 13} 20 L{120 + k * 52 - 11} 36 M{120 + k * 52 + 13} 20 L{120 + k * 52 + 11} 36', INK, 4) + r(120 + k * 52 - 33, 116, 66, 60, 14, shirt) + '</g>' for k in (-1, 1)), w=240, h=170, k=4, folder=folder)
+
+        # Clothes are cut out of the same picture as the body: 96 x 90, from 16, 76.
+        wear = lambda what, *parts: art(what, '<g transform="translate(-16 -76)">' + ''.join(parts) + '</g>', w=96, h=90, k=5, folder=folder)
+        sleeve = lambda d, c: l(d, INK, 28) + l(d, c, 18)
+        wear(name + '_shirt', sleeve('M48 94 L38 107', shirt), sleeve('M80 94 L90 107', shirt), r(39, 81, 50, 42, 14, shirt), {'bear': lambda: p(star(64, 103, 11, 5), '#ffd23f', line(INK, 3)), 'rabbit': lambda: heart(64, 103, 0.16, '#fffdf8', line(INK, 18)), 'cat': lambda: e(64, 102, 9, 9, '#ffd23f', line(INK, 3))}[name]())
+        wear(name + '_trousers', sleeve('M53 126 L53 145', trousers), sleeve('M75 126 L75 145', trousers), r(39, 112, 50, 22, 9, trousers), l('M64 124 L64 138', INK, 4))
+
+    # Pyjamas. All of them fit everybody.
+    def pyjamas(n, c, edge, mark):
+        sleeve = lambda d: l(d, INK, 28) + l(d, c, 18)
+        parts = [sleeve('M53 124 L53 150'), sleeve('M75 124 L75 150'), r(39, 110, 50, 24, 9, c), l('M64 126 L64 144', INK, 4), sleeve('M48 94 L34 113'), sleeve('M80 94 L94 113'), r(38, 81, 52, 46, 14, c),
+            p('M52 82 L64 94 L76 82', edge, line(INK, 4)), ''.join(e(64, y, 2.6, 2.6, INK, N) for y in (103, 115)), ''.join(mark(x, y) for x, y in ((50, 101), (78, 101), (49, 117), (79, 117), (53, 143), (75, 143)))]
+        art(f'pyjamas_{n}', '<g transform="translate(-16 -76)">' + ''.join(parts) + '</g>', w=96, h=90, k=5, folder=folder)
+        art(f'cap_{n}', p('M14 74 Q18 18 62 10 Q104 8 112 62 Q98 46 86 44 Q94 58 98 76Z', c), ''.join(mark(x, y) for x, y in ((40, 48), (62, 30), (70, 58))), r(8, 68, 98, 22, 11, '#fffdf8'), e(112, 68, 13, 13, '#fffdf8'), w=128, h=96, k=3, folder=folder)
+    pyjamas(1, '#4f6fd6', '#ffe28a', lambda x, y: p(star(x, y, 6, 2.8), '#ffe14d', N))
+    pyjamas(2, '#ff9dbb', '#fffdf8', lambda x, y: heart(x, y, 0.09, '#e8375f'))
+    pyjamas(3, '#6fcf97', '#fff1a8', lambda x, y: e(x, y, 4.5, 4.5, '#fffdf8', N))
+
+    # In the bathroom
+    art('toothbrush', r(64, 24, 170, 18, 9, '#4aa8f0'), r(150, 24, 60, 18, 9, '#ffd23f', thin), r(6, 24, 74, 18, 9, '#4aa8f0'), r(12, 6, 62, 22, 5, '#fffdf8'), l('M24 10 L24 24 M37 10 L37 24 M50 10 L50 24 M62 10 L62 24', '#a9d8ff', 5), w=240, h=48, **big)
+    art('paste', p('M8 30 Q4 16 16 14 Q20 4 32 10 Q42 2 52 10 Q66 6 68 18 Q78 22 72 30Z', '#7fe0c8', thin), l('M20 22 Q32 14 44 22 T64 22', '#ffffff', 5), w=80, h=36, **big)
+    art('tube', p('M30 150 L30 132 L70 132 L70 150Z', '#fffdf8'), p('M10 14 L90 14 L82 110 Q80 134 50 134 Q20 134 18 110Z', '#7fe0c8'), r(6, 6, 88, 18, 6, '#ff7fa5'), p('M15 78 Q32 68 50 78 T85 78 L83 98 Q66 108 50 98 T17 98Z', '#fffdf8', N), face(50, 52, 1.0), w=100, h=156, **big)
+    art('glass', p('M16 10 L84 10 L74 112 Q72 120 64 120 L36 120 Q28 120 26 112Z', '#e6f7ff'), p('M20 38 Q36 30 50 38 T80 38 L73 108 Q72 115 64 115 L36 115 Q28 115 27 108Z', '#79cffb', N), heart(50, 76, 0.24, '#ff7fa5', line(INK, 14)), w=100, h=128, **big)
+    art('dirt_1', p('M20 30 Q30 8 56 18 Q88 8 98 34 Q120 50 100 72 Q92 98 60 90 Q28 100 22 72 Q4 52 20 30Z', '#b7c94a', line('#8b9b2c', 6)), e(48, 46, 8, 7, '#dbe67f', N), e(78, 64, 6, 5, '#8b9b2c', N), w=120, h=104, k=1.5, folder=folder)
+    art('dirt_2', p('M18 40 Q22 12 52 16 Q80 4 100 28 Q116 56 92 74 Q80 96 56 86 Q22 92 18 64Z', '#8a5a3c', line('#643d26', 6)), l('M38 40 Q50 30 62 34', '#b98261', 6), w=120, h=104, k=1.5, folder=folder)
+    art('dirt_3', p('M50 92 L50 62 L68 62 L68 92Z', '#a5cf6a', line('#4f8a34', 5)), blobs([(36, 48, 20), (60, 34, 24), (84, 48, 20)], '#63b047', '#4f8a34', 5), w=120, h=104, k=1.5, folder=folder)
+    art('foam', e(32, 32, 27, 27, '#ffffff', line('#a9cfe8', 4)), e(23, 23, 7, 6, '#e3f5ff', N), w=64, h=64, k=2, folder=folder)
+    art('drop', p('M32 4 Q54 32 54 42 A22 20 0 0 1 10 42 Q10 32 32 4Z', '#8fdcff', line('#2b9fe6', 5)), w=64, h=66, k=1, folder=folder)
+    bowl = p('M26 124 Q28 172 54 180 L54 194 L106 194 L106 180 Q132 172 134 124Z', '#fffdf8')
+    tank = r(28, 16, 104, 112, 14, '#fffdf8')
+    art('toilet_closed', tank, face(80, 50, 1.2), bowl, e(80, 122, 56, 20, '#bfe3ff'), l('M40 118 Q80 104 120 118', '#ffffff', 5), w=160, h=200, k=4, folder=folder)
+    art('toilet_open', tank, r(34, 34, 92, 92, 40, '#bfe3ff'), bowl, e(80, 124, 56, 21, '#bfe3ff'), e(80, 125, 37, 12, '#79cffb', thin), w=160, h=200, k=4, folder=folder)
+    art('flush', r(4, 4, 56, 30, 14, '#ffd23f'), w=64, h=40, **big)
+    art('swirl', l('M14 26 Q14 8 50 8 Q88 8 88 26 Q88 42 52 42 Q26 42 26 28 Q28 18 50 18 Q70 18 70 27 Q66 33 52 32', '#ffffff', 6), w=100, h=50, **big)
+    art('roll', r(8, 6, 104, 14, 7, '#c9bfe0'), r(18, 20, 84, 66, 18, '#fffdf8'), l('M30 32 L90 32', '#d9d0ea', 5), w=120, h=92, **big)
+    art('sheet', p('M10 4 L74 4 L74 84 Q64 92 53 84 Q42 92 32 84 Q20 92 10 84Z', '#fffdf8'), l('M12 32 L72 32 M12 58 L72 58', '#d9d0ea', 4), heart(42, 18, 0.1, '#ffb3c7'), heart(42, 45, 0.1, '#ffb3c7'), heart(42, 71, 0.1, '#ffb3c7'), w=84, h=94, **big)
+    art('basin', p('M10 34 L310 34 Q304 150 160 150 Q16 150 10 34Z', '#fffdf8'), e(160, 36, 152, 28, '#fffdf8'), e(160, 38, 128, 19, '#bfe8ff', thin), w=320, h=158, k=4, folder=folder)
+    art('faucet', l('M60 116 L60 52 Q60 24 92 24 Q122 24 122 52 L122 66', INK, 32), l('M60 116 L60 52 Q60 24 92 24 Q122 24 122 52 L122 66', '#c9d4e6', 21), r(8, 36, 44, 24, 12, '#ff7fa5'), r(38, 104, 44, 18, 6, '#a9b7d0'), w=144, h=128, **big)
+    art('soap', r(8, 16, 112, 72, 30, '#ff9dbb'), e(64, 52, 42, 24, '#ffc2d4', N), face(64, 48, 1.1), w=128, h=100, **big)
+    for n, c in ((1, '#9bd15a'), (2, '#b98ae6'), (3, '#ffb347')):
+        art(f'germ_{n}', ''.join(l(f'M64 64 L{64 + 52 * math.cos(a):.0f} {64 + 52 * math.sin(a):.0f}', INK, 15) + l(f'M64 64 L{64 + 52 * math.cos(a):.0f} {64 + 52 * math.sin(a):.0f}', c, 6) for a in [math.tau * i / 7 + n for i in range(7)]), e(64, 64, 38, 36, c), face(64, 60, 1.2, 'open'), k=2, folder=folder)
+    art('towel', r(4, 6, 112, 12, 6, '#c9bfe0'), r(16, 12, 88, 116, 10, '#ffd97a'), l('M20 100 L100 100 M20 110 L100 110', '#ff9f45', 5), heart(60, 56, 0.26, '#ff7fa5'), w=120, h=134, **big)
+    art('mirror', r(8, 8, 224, 144, 34, '#ffc48f'), r(24, 22, 192, 116, 22, '#d8f1fb', thin), l('M56 104 L96 54 M80 112 L104 82', '#ffffff', 9), w=240, h=160, **big)
+    art('duck', p('M20 74 Q6 58 12 44 Q28 58 46 54 Q36 14 68 12 Q98 12 98 44 Q114 58 108 82 Q100 106 62 106 Q28 106 20 74Z', '#ffd23f'), p('M94 34 L122 40 Q118 54 96 50Z', '#ff9f1c'), '<g class="face">' + e(80, 34, 5, 6.5, INK, N) + e(81.5, 31.5, 2, 2.3, '#ffffff', N) + e(72, 48, 6, 4, '#ff9f45', N) + '</g>', l('M42 76 Q58 92 76 78', '#d99a00', 5), w=128, h=112, **big)
+
+    # In the bedroom
+    pane = lambda sky, *inside: [r(8, 8, 184, 184, 26, '#fffdf8'), r(24, 24, 152, 152, 14, sky, thin), *inside, l('M100 26 L100 174 M26 100 L174 100', INK, 11), l('M100 26 L100 174 M26 100 L174 100', '#fffdf8', 5)]
+    art('window_evening', *pane('#ff9e8a', r(26, 88, 148, 86, 10, '#ffc48f', N), e(58, 150, 24, 24, '#ffe28a', N), p('M26 160 Q60 132 100 156 Q140 128 174 154 L174 166 Q174 174 166 174 L34 174 Q26 174 26 166Z', '#7a8fc9', N)), w=200, h=200, **big)
+    art('window_night', *pane('#27306b', p('M26 160 Q60 132 100 156 Q140 128 174 154 L174 166 Q174 174 166 174 L34 174 Q26 174 26 166Z', '#161c47', N)), w=200, h=200, **big)
+    art('moon', p('M78 10 A54 54 0 1 0 118 78 A44 44 0 0 1 78 10Z', '#ffe89a'), '<g class="face">' + l('M34 66 Q40 72 46 66 M60 74 Q66 80 72 74', INK, 4) + l('M44 86 Q50 93 57 89', INK, 4) + '</g>', **big)
+    wood, dark = '#d99a63', '#b87843'
+    art('bed', r(12, 6, 176, 110, 34, wood), heart(100, 34, 0.24, '#ffd9b0', line(INK, 14)), r(20, 72, 160, 158, 20, '#fffdf8'), r(42, 62, 116, 62, 27, '#d6ecff'), l('M58 108 Q100 118 142 108', '#a9cfe8', 4), w=200, h=240, k=4, folder=folder)
+    art('bed_foot', r(10, 6, 180, 40, 16, wood), l('M30 26 L170 26', dark, 5), w=200, h=52, k=4, folder=folder)
+    patches = ''.join(r(14 + 28 * (i % 6), 32 + 28 * (i // 6), 28, 28, 3, ('#8fb4ff', '#ffc2d4', '#fff1a8', '#a8e6cf')[(i + i // 6 * 3) % 4], line('#ffffff', 3)) for i in range(18))
+    art('blanket', r(10, 8, 176, 112, 18, '#8fb4ff'), patches, f'<rect x="10" y="8" width="176" height="112" rx="18" fill="none" {S}/>', r(6, 6, 184, 30, 14, '#fffdf8'), w=196, h=126, k=4, folder=folder)
+    art('table', r(14, 20, 100, 90, 12, wood), r(6, 8, 116, 20, 9, '#e8b07a'), r(28, 42, 72, 28, 7, '#e8b07a', thin), e(64, 56, 5, 5, INK, N), l('M28 110 L28 122 M100 110 L100 122', INK, 10), **big)
+    for n, shade_color, glow in (('on', '#ffe14d', 1), ('off', '#a99be0', 0)):
+        art('lamp_' + n, r(56, 78, 16, 32, 5, '#fffdf8'), r(34, 104, 60, 16, 8, '#ff7fa5'), p('M42 10 L86 10 L112 80 Q64 94 16 80Z', shade_color), face(64, 52, 1.1) if glow else '<g class="face">' + l('M45 52 Q51 58 57 52 M71 52 Q77 58 83 52 M58 62 Q64 68 70 62', INK, 4) + '</g>', **big)
+    art('basket', p('M10 40 L150 40 L136 122 Q134 132 124 132 L36 132 Q26 132 24 122Z', '#eebc7c'), l('M18 66 L142 66 M22 92 L138 92 M50 44 L56 128 M80 44 L80 128 M110 44 L104 128', '#c98a4a', 5), r(4, 28, 152, 22, 10, '#e3a765'), w=160, h=138, **big)
+    art('rail', r(20, 16, 560, 16, 8, '#c98a4a'), ''.join(e(x, 24, 14, 14, '#ffd23f') for x in (20, 580)), w=600, h=44, **big)
+    art('hanger', l('M64 30 Q64 8 78 10 Q88 14 78 26 L64 38 L14 66 L114 66 L64 38', INK, 9), l('M64 30 Q64 8 78 10 Q88 14 78 26 L64 38 L14 66 L114 66 L64 38', '#e3a765', 4), w=128, h=74, **big)
+    art('shelf', r(4, 4, 152, 18, 8, wood), w=160, h=26, **big)
+    art('rug', e(200, 40, 192, 34, '#ffc8dd'), e(200, 40, 150, 24, '#ffe3ee', N), e(200, 40, 104, 15, '#ffc8dd', N), w=400, h=80, **big)
+    art('toy_dino', p('M20 108 Q14 76 38 66 Q40 40 60 30 Q66 6 94 10 Q120 14 118 36 Q114 52 90 52 Q100 78 94 108 L78 108 L76 96 L52 96 L50 108Z', '#6fcf97'), p('M42 58 L30 46 L48 42 L44 26 L62 26', '#ffb347', line(INK, 5)), '<g class="face">' + e(92, 26, 4.5, 5.5, INK, N) + e(93.5, 24, 1.8, 2, '#ffffff', N) + l('M98 40 Q106 42 110 36', INK, 3.4) + e(84, 38, 5, 3.4, '#ff8fa3', N) + '</g>', e(72, 78, 13, 16, '#d6f5dd', N), **big)
+    art('toy_octopus', ''.join(l(f'M{x} 74 Q{x + a} 96 {x + b} 112', INK, 22) + l(f'M{x} 74 Q{x + a} 96 {x + b} 112', '#a98bea', 13) for x, a, b in ((38, -16, -20), (54, -6, -4), (74, 6, 4), (90, 16, 20))), e(64, 50, 44, 42, '#a98bea'), face(64, 52, 1.4), e(44, 24, 6, 5, '#d3c2fb', N), e(82, 20, 5, 4, '#d3c2fb', N), **big)
+
+    # How far she has come
+    art('step_teeth', p('M22 46 Q20 14 46 16 Q64 24 82 16 Q108 14 106 46 Q104 72 96 100 Q90 122 80 112 L72 84 Q64 74 56 84 L48 112 Q38 122 32 100 Q24 72 22 46Z', '#ffffff'), face(64, 46, 1.15), **big)
+    art('step_toilet', r(30, 6, 68, 46, 10, '#fffdf8'), p('M22 64 Q24 98 44 104 L44 120 L84 120 L84 104 Q104 98 106 64Z', '#fffdf8'), e(64, 62, 44, 15, '#79cffb'), face(64, 88, 0.95), **big)
+    art('step_hands', r(8, 40, 112, 72, 30, '#ff9dbb'), face(64, 74, 1.2), e(34, 28, 15, 15, '#e3f5ff', thin), e(66, 20, 11, 11, '#e3f5ff', thin), e(94, 30, 13, 13, '#e3f5ff', thin), **big)
+    art('step_clothes', '<g transform="translate(-22 -48) scale(1.34)">' + l('M48 60 L30 82', INK, 24) + l('M80 60 L98 82', INK, 24) + l('M48 60 L30 82', '#4f6fd6', 16) + l('M80 60 L98 82', '#4f6fd6', 16) + r(38, 46, 52, 66, 12, '#4f6fd6') + p('M52 47 L64 59 L76 47', '#ffe28a', line(INK, 4)) + ''.join(p(star(x, y, 7, 3.3), '#ffe14d', N) for x, y in ((51, 76), (77, 72), (56, 98), (78, 98))) + '</g>', **big)
+    moon = '<g transform="translate(4 4) scale(0.94)">' + p('M78 10 A54 54 0 1 0 118 78 A44 44 0 0 1 78 10Z', '#ffe89a') + '<g class="face">' + l('M34 66 Q40 72 46 66 M60 74 Q66 80 72 74', INK, 4) + l('M44 86 Q50 93 57 89', INK, 4) + '</g></g>'
+    art('step_bed', moon, p(star(100, 32, 15, 7), '#ffffff', line(INK, 5)), **big)
+    art('night', e(64, 64, 58, 58, '#3b4691'), '<g transform="translate(12 14) scale(0.8)">' + p('M78 10 A54 54 0 1 0 118 78 A44 44 0 0 1 78 10Z', '#ffe89a') + '<g class="face">' + l('M34 66 Q40 72 46 66 M60 74 Q66 80 72 74', INK, 5) + l('M44 86 Q50 93 57 89', INK, 5) + '</g></g>', p(star(94, 40, 13, 6), '#ffffff', line(INK, 4)), k=3, folder='menu')
+
+
 def icons_and_stamps():
     teeth = [rotate(box(53, 6, 75, 40), 45 * i, origin=(64, 64)) for i in range(8)]
     wheel = unary_union([Point(64, 64).buffer(42, 24), *teeth]).buffer(-4).buffer(8).buffer(-4)
     gear = wheel.difference(Point(64, 64).buffer(17, 24))
     art('settings', f'<path d="{to_path(gear)}" fill="#a99be0" fill-rule="evenodd" {S}/>', k=3, folder='core/icons')
+    for name, turn in (('next', 0), ('previous', 180)):
+        art(name, f'<g transform="rotate({turn} 64 64)">' + p('M18 48 L60 48 L60 24 Q62 14 72 20 L114 56 Q122 64 114 72 L72 108 Q62 114 60 104 L60 80 L18 80 Q10 80 10 70 L10 58 Q10 48 18 48Z', '#ffb347') + '</g>', k=2, folder='core/icons')
     for source, folder in (('icons', 'core/icons'), ('stamps', 'games/drawing/stamps')):
         for flat in sorted((ROOT / 'tools/flat_art' / source).glob('*.svg')):
             save(folder, flat.stem, shade(flat.read_text(encoding='utf-8')))
@@ -470,4 +622,5 @@ if __name__ == '__main__':
     writing()
     city()
     ambulance()
+    night()
     icons_and_stamps()

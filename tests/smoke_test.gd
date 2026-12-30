@@ -1,7 +1,7 @@
 extends Node
 ## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
 ## Options after "--":
-##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, letters-bar, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, letters-bar, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, night-bath, night-bed, night-all, night-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
 ##   --shots=<folder>                save screenshots, and a recording of the sound
 
 const TIMEOUT := 50.0
@@ -119,6 +119,14 @@ func _ready() -> void:
 		await _test_ambulance("large", 2, 3)
 	if _part in ["all", "ambulance-leave"]:
 		await _test_ambulance_leave()
+	if _part in ["all", "night-bath"]:
+		await _test_night_bath()
+	if _part in ["all", "night-bed"]:
+		await _test_night_bed()
+	if _part in ["all", "night-all"]:
+		await _test_night_all()
+	if _part in ["all", "night-leave"]:
+		await _test_night_leave()
 	if _part in ["all", "bites"]:
 		await _test_bites()
 	for recipe in CookRecipes.BAKE + CookRecipes.COOK:
@@ -161,8 +169,21 @@ func _test_menu() -> void:
 	var menu_script: GDScript = load("res://menu/menu.gd")
 	Nav.home()
 	await _wait(0.4)
+	var last_page := ceili(Games.LIST.size() / 12.0)
+	for page in range(2, last_page + 1):
+		await _tap_node("NextPage")
+		await _wait(0.5)
+		_check(_menu_page() == page, "the arrow leads to page %d" % page)
+	await _shot("8-menu-last-page")
+	_check(not (_find("NextPage") as Control).visible, "no arrow on the last page")
 	await _swipe(Vector2(1500, 500), Vector2(700, 520))
-	_check(_menu_page() == 1, "nothing after the last page")
+	_check(_menu_page() == last_page, "nothing after the last page")
+	for page in range(last_page - 1, 0, -1):
+		await _tap_node("PreviousPage")
+		await _wait(0.5)
+	_check(_menu_page() == 1 and not (_find("PreviousPage") as Control).visible, "and back to the first")
+	for title in ["OpenLäsa", "OpenAmbulans"]:
+		_check(not (_find("NextPage") as Control).get_global_rect().intersects((_find(title) as Control).get_parent().get_global_rect()), "the arrow isn't on top of a game")
 
 	var sun := _things(MeadowThing.Kind.SUN)[0]
 	_touch(0, Vector2(300, 900), true)
@@ -224,10 +245,13 @@ func _test_menu() -> void:
 	await _tap_node("Home")
 	await _wait(0.4)
 	_check(_menu_page() == 2, "home leads back to page 2")
-	menu_script.games = Games.LIST
+	var few: Array[Dictionary] = []
+	few.assign(Games.LIST.slice(0, 12))
+	menu_script.games = few
 	Nav.home()
 	await _wait(0.4)
 	_check(_menu_page() == 1, "a page that no longer exists falls back")
+	menu_script.games = Games.LIST
 
 
 func _type(number: int) -> void:
@@ -254,7 +278,11 @@ func _check_capitals(where: String) -> void:
 	_check(not labels.is_empty() and labels.all(func(label: Label) -> bool: return label.uppercase),
 			"all words are in capitals: " + where)
 	for label in labels:
-		_check(screen.encloses(label.get_global_rect()), "%s fits: %s" % [label.text, where])
+		var rect := label.get_global_rect()
+		if rect.position.x >= screen.end.x:
+			# On another page of the menu: it has to fit there.
+			rect.position.x = fposmod(rect.position.x, screen.size.x)
+		_check(screen.encloses(rect), "%s fits: %s" % [label.text, where])
 		for other in labels:
 			if other != label and other.get_global_rect().grow(-2).intersects(label.get_global_rect().grow(-2)):
 				_check(false, "%s and %s overlap: %s" % [label.text, other.text, where])
@@ -360,6 +388,9 @@ func _test_capitals() -> void:
 		if word == "stjärna":
 			_check(words._view(0).letters == "S", "the letters to write are capitals too")
 			await _shot("46-word-capitals")
+	Nav.open("res://games/night/night.tscn")
+	await _wait(0.5)
+	_check_capitals("bedtime")
 	Settings.capitals = false
 
 
@@ -2560,3 +2591,254 @@ func _test_ambulance_leave() -> void:
 	await _tap_node("Home")
 	await _wait(0.4)
 	_check(_find("OpenAmbulans") != null, "and then home")
+
+
+# --- Bedtime ---
+
+func _open_night(who: String) -> NightGame:
+	Nav.home()
+	await _wait(0.4)
+	if _menu_page() == 1:
+		await _tap_node("NextPage")
+		await _wait(0.5)
+	await _tap_node("OpenGodnatt")
+	await _wait(0.5)
+	await _shot("130-night-animals")
+	await _tap_node("Pick_" + who)
+	return get_tree().current_scene as NightGame
+
+
+func _at(game: NightGame, on_stage: Vector2) -> Vector2:
+	return game._board.global_position + game._stage.position + on_stage * game._stage.scale
+
+
+## From one place on the stage to the others.
+func _drag_along(game: NightGame, places: Array, lift := true) -> void:
+	_touch(0, _at(game, places[0]), true)
+	await get_tree().process_frame
+	for i in range(1, places.size()):
+		for k in 6:
+			_drag(0, _at(game, (places[i - 1] as Vector2).lerp(places[i], (k + 1.0) / 6.0)))
+			await get_tree().process_frame
+	if lift:
+		_touch(0, _at(game, places[-1]), false)
+	await get_tree().process_frame
+
+
+func _night_ready(game: NightGame, number: int) -> void:
+	await _until(func() -> bool: return game.index == number and game.step != null and not game._changing and not game.step.busy, 8.0)
+	_check(game.index == number and not game._changing, "step %d" % (number + 1))
+
+
+## Does what the helping hand shows.
+func _follow_hint(game: NightGame) -> void:
+	await _until(func() -> bool: return game.step == null or not game.step.hint().is_empty(), 8.0)
+	if game.step == null:
+		return
+	var way := Array(game.step.hint())
+	if way.is_empty():
+		_check(false, "there's something to do")
+		return
+	var frame := Rect2(-60, -20, 2040, 1120)
+	_check(way.all(func(at: Vector2) -> bool: return frame.has_point(at)), "the hand stays on the screen")
+	if way.size() == 1:
+		await _tap(_at(game, way[0]))
+	else:
+		await _drag_along(game, way)
+
+
+func _test_night_bath() -> void:
+	var game := await _open_night("bear")
+	await _night_ready(game, 0)
+	await _wait(0.2)
+	await _shot("131-night-teeth")
+	var teeth := game.step
+	var thing := teeth._things[0]
+	await _drag_along(game, [thing.at(), Vector2(1500, 1000), Vector2(250, 200)])
+	await _wait(0.5)
+	_check(teeth._things.size() == 1 and thing.node.position.distance_to(thing.home) < 2.0, "dropped beside, the toothpaste goes back")
+	await _wait(NightGame.HINT_AFTER)
+	_check(game._hand.visible, "a hand shows how")
+	await _follow_hint(game)
+	await _until(func() -> bool: return teeth._tool != null, 3.0)
+	_check(teeth._paste.visible, "there's toothpaste on the brush")
+	await _wait(0.4)
+	await _shot("132-night-paste")
+	_check(teeth.dirt.size() == 8, "eight teeth to clean")
+	await _drag_along(game, [teeth._tool.position, teeth.on_face(Vector2(100, 40))])
+	_check(teeth.foam.is_empty() and teeth.dirt.size() == 8, "brushing the forehead does nothing")
+	while teeth._tool != null and teeth.dirt.size() > 3:
+		await _follow_hint(game)
+	await _shot("133-night-brushing")
+	while teeth._tool != null:
+		await _follow_hint(game)
+	_check(not teeth.foam.is_empty(), "there's foam")
+	await _wait(0.4)
+	await _follow_hint(game)
+	await _wait(0.9)
+	await _shot("134-night-rinse")
+	await _wait(1.2)
+	await _shot("135-night-clean")
+
+	await _night_ready(game, 1)
+	await _wait(0.2)
+	await _shot("136-night-toilet")
+	var toilet := game.step
+	await _drag_along(game, [toilet.pal.position, Vector2(1000, 500)])
+	_check(not toilet.busy and toilet.pal.position == toilet.PAL_AT, "the lid comes first")
+	await _follow_hint(game)
+	await _wait(0.2)
+	await _follow_hint(game)
+	await _wait(1.3)
+	await _shot("137-night-sitting")
+	await _until(func() -> bool: return not toilet.busy, 5.0)
+	await _shot("138-night-paper")
+	await _follow_hint(game)
+	await _until(func() -> bool: return not toilet.busy, 3.0)
+	_check(toilet.pal.trousers.visible, "trousers on again")
+	await _follow_hint(game)
+	await _wait(0.6)
+	await _shot("139-night-flush")
+
+	await _night_ready(game, 2)
+	await _wait(0.2)
+	await _shot("140-night-hands")
+	var hands := game.step
+	_check(hands.germs.size() == 6, "germs to wash away")
+	while hands._tool != null:
+		await _follow_hint(game)
+		if hands.germs.size() in [2, 3, 4]:
+			await _shot("141-night-soap")
+	await _wait(0.3)
+	await _follow_hint(game)
+	await _wait(0.6)
+	await _shot("142-night-water")
+	await _until(func() -> bool: return not hands.busy, 4.0)
+	await _follow_hint(game)
+	await _wait(0.5)
+	await _shot("143-night-towel")
+	await _until(func() -> bool: return game.index == 3, 5.0)
+	_check(game.index == 3, "and then to the bedroom")
+	_heard(["squeeze", "brush", "slurp", "bubble", "sparkle", "door", "cloth", "pour", "plop", "paper", "flush", "right", "done"])
+
+
+func _test_night_bed() -> void:
+	var game := await _open_night("cat")
+	await _night_ready(game, 0)
+	# Straight to the bedroom.
+	game.index = 2
+	game._next_step()
+	await _night_ready(game, 3)
+	await _wait(0.2)
+	await _shot("144-night-clothes")
+	var clothes := game.step
+	await _follow_hint(game)
+	await _wait(0.2)
+	await _shot("145-night-basket")
+	_check(clothes._things.size() == 1, "one piece in the basket")
+	await _follow_hint(game)
+	await _until(func() -> bool: return not clothes.busy and clothes._things.size() == 3, 4.0)
+	await _wait(0.5)
+	await _shot("146-night-pyjamas")
+	for n in [2, 3]:
+		await _drag_along(game, [clothes._choices[n].at(), clothes.pal.position + Vector2(60, 90)])
+		await _wait(0.5)
+		_check(clothes.chosen == n and not clothes._hanging[n - 1].visible, "pyjamas %d are on" % n)
+	_check(clothes._hanging[1].visible and clothes._things.size() == 3, "she can change her mind, and the first ones hang there again")
+	await _shot("147-night-cap")
+	await _follow_hint(game)
+	await _wait(0.4)
+	_check(clothes.pal.has_cap() and game._look["pyjamas"] == 3, "with a cap")
+	await _shot("148-night-dressed")
+
+	await _night_ready(game, 4)
+	await _wait(0.2)
+	await _shot("149-night-bed")
+	var bed := game.step
+	_check(bed.pal.has_cap(), "still in pyjamas")
+	await _follow_hint(game)
+	await _until(func() -> bool: return bed._may_pull and not bed.busy, 3.0)
+	await _wait(0.2)
+	await _shot("150-night-in-bed")
+	var from: Vector2 = bed.hint()[0]
+	await _drag_along(game, [from, from - Vector2(0, 90)])
+	var half: float = bed.blanket_up
+	_check(half > bed.FOLDED and half < 0.9 and bed._may_pull, "the blanket stays where she lets go")
+	await _follow_hint(game)
+	await _until(func() -> bool: return bed._things.size() == 3 and not bed.busy, 3.0)
+	await _wait(0.4)
+	await _shot("151-night-toys")
+	await _drag_along(game, [bed._things[2].at(), Vector2(1000, 600)])
+	await _wait(1.0)
+	await _shot("152-night-yawn")
+	await _until(func() -> bool: return not bed.busy, 4.0)
+	await _follow_hint(game)
+	await _wait(2.2)
+	_check(bed.is_asleep and game._dark.color.a > 0.5, "good night")
+	await _shot("153-night-asleep")
+	Sounds.count.erase("sparkle")
+	await _tap(_at(game, bed.STARS[3]))
+	_check(Sounds.count.get("sparkle", 0) == 1, "the stars can be touched")
+	await _until(func() -> bool: return _find("Again") != null, 9.0)
+	await _wait(0.3)
+	await _shot("154-night-end")
+	_check(WritingProgress.is_finished("night", "cat", false) and game._dark.color.a == 0.0, "it's done, and light again")
+	await _check_end_home("Pick_bear")
+	await _shot("155-night-star")
+	_heard(["cloth", "drop", "whoosh", "right", "stamp", "yawn", "click", "done"])
+
+
+## All of it with the rabbit, only by doing what the hand shows.
+func _test_night_all() -> void:
+	var game := await _open_night("rabbit")
+	Engine.time_scale = 2.5
+	var time := Time.get_ticks_msec()
+	while _find("Again") == null and Time.get_ticks_msec() - time < 40000:
+		if game.step and not game._changing and not game.step.hint().is_empty():
+			await _follow_hint(game)
+		else:
+			await _wait(0.1)
+	Engine.time_scale = 1.0
+	_check(_find("Again") != null and WritingProgress.is_finished("night", "rabbit", false), "the hand leads all the way to the end")
+	await _tap_node("Next")
+	await _wait(0.8)
+	_check(game.who == "cat" and game.index == 0, "then it's somebody else's bedtime")
+
+
+## Fingers everywhere, and leaving in the middle of things.
+func _test_night_leave() -> void:
+	var game := await _open_night("cat")
+	seed(4)
+	for number in NightGame.STEPS.size():
+		if number:
+			game.index = number - 1
+			game._next_step()
+		await _night_ready(game, number)
+		for i in 7:
+			if game.step == null or game.index != number:
+				break
+			var from := Vector2(randf_range(0, 1920), randf_range(0, 1080))
+			await _drag_along(game, [from, Vector2(randf_range(0, 1920), randf_range(0, 1080))])
+			await _tap(_at(game, Vector2(randf_range(0, 1920), randf_range(0, 1080))))
+		# Two things she could do, and then home while something is still happening.
+		for i in 2:
+			if game.step and game.index == number and not game._changing and not game.step.hint().is_empty():
+				await _follow_hint(game)
+				await _wait(0.1)
+		await _tap_node("Back")
+		await _wait(0.3)
+		_check(_find("Pick_cat") != null and game.step == null and game._dark.color.a == 0.0, "home in the middle of step %d" % (number + 1))
+		await _tap_node("Pick_cat")
+		await _wait(0.7)
+	# The phone rings while she holds something.
+	var thing := game.step._things[0]
+	await _drag_along(game, [thing.at(), Vector2(900, 500)], false)
+	game.notification(NOTIFICATION_APPLICATION_PAUSED)
+	await _wait(0.5)
+	_check(game._finger == -1 and thing.node.position.distance_to(thing.home) < 2.0, "what she held goes back when the phone does something else")
+	_touch(0, Vector2(900, 500), false)
+	await _tap_node("Back")
+	await _wait(0.3)
+	await _tap_node("Home")
+	await _wait(0.4)
+	_check(_find("OpenGodnatt") != null and _menu_page() == 2, "and home to the page she came from")

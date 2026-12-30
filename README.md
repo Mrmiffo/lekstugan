@@ -13,6 +13,7 @@ Mini-games for small children, in Swedish, in one Android app. No ads, no purcha
 - **Brandkår**: find the way through a maze of streets to a fire, or a cat in a tree
 - **Polis**: chase a robber or a speeding car around the city
 - **Ambulans**: drive to somebody who has hurt themselves, help them, and take them to the hospital
+- **Godnatt**: help an animal get ready for bed: teeth, toilet, hands, pyjamas and into bed
 - **Ängen**: a meadow to play with, to the left of the menu
 
 Made with [Godot](https://godotengine.org) 4.7.2. See [CLAUDE.md](CLAUDE.md) for how it's put together, tested and built.

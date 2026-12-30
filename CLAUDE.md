@@ -37,7 +37,7 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
   order, direction or where the finger is lifted. It was stricter once, and that was no fun.
 - "Med hjälp" shows a guide, but following it is optional. On "Själv" the guide comes after three mistakes, from the beginning.
 - What's left half done goes away by itself after 2 seconds. Strokes made before the next letter is ready are kept for that one.
-- After any change here, run all four `tests/judge*.gd`. `tests/people.gd` has digits the way different people write them:
+- After any change here, run all `tests/judge*.gd`. `tests/people.gd` has digits the way different people write them:
   when somebody's digit isn't accepted, add its shape there first.
 - The bar of A, Å, Ä, H, E, F, f and t may be high or low and stick out (`BARS` in `letter_try.gd`): what counts is that it joins or crosses the right lines. Measure with `tests/judge_bars.gd`.
 - When help comes and most of the letter is there, it stays, and only what's missing is shown.
@@ -64,6 +64,13 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 - Ambulance: nothing worse than a scratch, a bump or tears, and no blood. The wrong thing from the bag just goes back.
   Its sign is a heart: the red cross is protected by law and mustn't be used.
 - The thief is a friendly one and is caught without any violence.
+
+## Bedtime (Godnatt)
+
+- The order is hers: teeth, toilet, (hands,) pyjamas, bed. A step is a `NightStep` (`games/night/steps/`), with one thing to do at a time.
+- `hint()` always shows what comes next: the test `night-all` plays the whole game by only doing what the hand shows.
+- The animals share one body, so all clothes fit all of them. They are animals on purpose: they change clothes and sit on the toilet.
+- The end is calm: dark, stars to touch and a lullaby, no fanfare.
 
 ## Testing
 

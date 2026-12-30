@@ -36,6 +36,8 @@ var _frame: Control
 var _dots: Array[Panel] = []
 var _home_button: IconButton
 var _reset_button: IconButton
+var _next_button: IconButton
+var _previous_button: IconButton
 var _reset_hold: Tween
 var _meadow_touch: MeadowTouch
 var _slide: Tween
@@ -255,6 +257,10 @@ func _add_frame() -> void:
 	column.add_child(GameLabel.create("Lekstugan", 92))
 	safe.add_child(_mute_button())
 	safe.add_child(_settings_button())
+	_next_button = _turn_button("next", 1, Control.SIZE_SHRINK_END)
+	safe.add_child(_next_button)
+	_previous_button = _turn_button("previous", -1, Control.SIZE_SHRINK_BEGIN)
+	safe.add_child(_previous_button)
 
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -277,6 +283,19 @@ func _add_frame() -> void:
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(dot)
 		_dots.append(dot)
+
+
+## Arrows between the pages with games, for those who don't think of swiping.
+func _turn_button(art: String, by: int, side: Control.SizeFlags) -> IconButton:
+	var button := IconButton.create("res://core/icons/%s.svg" % art, Color("fff1c9"), Vector2(150, 128))
+	button.name = art.capitalize() + "Page"
+	button.size_flags_horizontal = side
+	button.size_flags_vertical = Control.SIZE_SHRINK_END
+	button.sound = ""
+	button.pressed.connect(func() -> void:
+		if not _swiped:
+			_turn_to(clampi(_page + by, 1, _pages.size() - 1)))
+	return button
 
 
 func _mute_button() -> IconButton:
@@ -311,6 +330,8 @@ func _settings_button() -> IconButton:
 
 
 func _update_dots() -> void:
+	_next_button.visible = _page < _pages.size() - 1
+	_previous_button.visible = _page > 1
 	for i in _dots.size():
 		var box := StyleBoxFlat.new()
 		box.bg_color = IconButton.INK if i + 1 == _page else Color.WHITE

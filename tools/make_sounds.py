@@ -157,6 +157,16 @@ def meow():
     return x * np.minimum(t / .06, 1) * np.minimum((seconds - t) / .16, 1).clip(0)
 
 
+def yawn(rng):
+    """Aaah: up, and then slowly down, with a lot of breath in it."""
+    seconds = 1.2
+    t = time(seconds)
+    u = t / seconds
+    phase = 2 * np.pi * np.cumsum(300 + 210 * np.sin(np.pi * u ** .6) - 60 * u) / SR
+    x = np.sin(phase) + .4 * np.sin(2 * phase) + .15 * np.sin(3 * phase) + .35 * noise(rng, seconds, 500, 2400)
+    return x * np.minimum(t / .18, 1) * np.minimum((seconds - t) / .5, 1).clip(0)
+
+
 def siren():
     """Two soft tones, like a toy. The loop is a whole number of turns."""
     seconds = 1.6
@@ -196,6 +206,12 @@ EFFECTS = {
     "horn": ("Tapping the police car, the fire engine or the ambulance", .30, lambda r: mix((0, horn(392, .13)), (.17, horn(392, .24)))),
     "meow": ("The cat", .34, lambda r: meow()),
     "hiss": ("The fire goes out", .26, lambda r: noise(r, .9, 1500, 7000) * np.minimum(time(.9) / .05, 1) * np.exp(-time(.9) / .28)),
+    # Bedtime
+    "squeeze": ("Toothpaste on the brush", .30, lambda r: mix((0, noise(r, .32, 500, 2200) * np.sin(np.pi * time(.32) / .32)), (.05, .7 * slide(300, 620, .22, .12)))),
+    "cloth": ("Clothes on and off, and the towel", .28, lambda r: mix((0, noise(r, .2, 900, 4500) * np.sin(np.pi * time(.2) / .2) ** 2), (.15, .7 * noise(r, .22, 700, 3500) * np.sin(np.pi * time(.22) / .22) ** 2))),
+    "flush": ("The toilet", .34, lambda r: mix((0, noise(r, 2.1, 300, 2600) * np.minimum(time(2.1) / .12, 1) * np.exp(-time(2.1) / .8) * (.8 + .2 * np.sin(2 * np.pi * 7 * time(2.1)))),
+                                             (1.0, .5 * drops(r, 1.0, 30, 220, 560) * np.sin(np.pi * time(1.0))))),
+    "yawn": ("Somebody is sleepy", .30, lambda r: yawn(r)),
     # Kitchen
     "egg_tap": ("Tapping the egg", .38, lambda r: mix((0, .8 * noise(r, .04, 1500, 6000) * hit(.04, .006)), (0, slide(1250, 900, .05, .014)))),
     "egg_crack": ("The egg breaks", .46, lambda r: mix((0, grains(r, .22, 16, 1500, 7000)), (0, .7 * slide(1100, 700, .05, .015)))),
@@ -248,6 +264,7 @@ LOOPS = {
     "roll": ("The rolling pin", .28, lambda r: noise(r, 2, 180, 800) * wave_of(2, 9, .5)),
     "bubble": ("Boiling water", .24, lambda r: drops(r, 3, 95, 220, 620, .7) + .12 * noise(r, 3, 250, 1200)),
     "siren": ("The police car, the fire engine and the ambulance", .12, lambda r: siren()),
+    "brush": ("Brushing teeth, and washing with soap", .20, lambda r: noise(r, 2, 1600, 6000) * wave_of(2, 12, .9) + drops(r, 2, 10, 500, 900, .15)),
     "sizzle": ("The frying pan", .18, lambda r: .3 * noise(r, 3, 3000, 9000) + crackle(r, 3, 160)),
 }
 
@@ -365,6 +382,13 @@ TUNES = {
               "Bb5:.5 C6:.5 D6:1 Bb5:1 F5:1  A5:.5 Bb5:.5 C6:1 A5:1 F5:1  G5:1 C6:1 E5:1 G5:1  C6:2 -:2"},
         [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
         "", "-:.5 3:.5 5:.5 3:.5 -:.5 3:.5 5:.5 3:.5", "R:1 -:1 5:1 -:1", (music_box, pluck, bass), (.28, .14, .32), "w-h---h-", .05),
+    "night": Tune(
+        "Bedtime: a lullaby", 76, 3,
+        {"A": "F Dm Bb C F Dm Gm C", "B": "Bb F Gm C Bb F C F"},
+        {"A": "A5:2 F5:1  A5:2 F5:1  D5:1 F5:1 Bb5:1  G5:3  A5:2 C6:1  A5:1 F5:1 D5:1  Bb5:1 A5:1 G5:1  C5:3",
+         "B": "D6:2 Bb5:1  C6:2 A5:1  Bb5:1 A5:1 G5:1  E5:2 G5:1  F5:1 Bb5:1 D6:1  C6:1 A5:1 F5:1  G5:2 E5:1  F5:3"},
+        [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
+        "", "-:.5 3:.5 5:.5 8:.5 5:.5 3:.5", "R:2 5:1", (music_box, pluck, bass), (.30, .10, .24)),
 }
 
 
