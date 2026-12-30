@@ -16,7 +16,8 @@ Mini-games for small children, in Swedish, in one Android app. No ads, no purcha
 - **Godnatt**: help an animal get ready for bed: teeth, toilet, hands, pyjamas and into bed
 - **Ängen**: a meadow to play with, to the left of the menu
 
-Made with [Godot](https://godotengine.org) 4.7.2. See [CLAUDE.md](CLAUDE.md) for how it's put together, tested and built.
+Made with [Godot](https://godotengine.org) 4.7.2. See [AGENTS.md](AGENTS.md) for how it's put together, tested and built.
+AI agents can use the same file: many read `AGENTS.md` by themselves.
 
 ## License
 
