@@ -2779,6 +2779,17 @@ func _test_night_bed() -> void:
 	Sounds.count.erase("sparkle")
 	await _tap(_at(game, bed.STARS[3]))
 	_check(Sounds.count.get("sparkle", 0) == 1, "the stars can be touched")
+	for on: bool in [true, false, true]:
+		await _tap(_at(game, bed.LAMP_AT))
+		await _wait(0.7)
+		_check(bed.is_lamp_on == on and bed._lamp.texture.resource_path.ends_with("lamp_on.svg" if on else "lamp_off.svg"), "the lamp can be turned %s" % ("on" if on else "off"))
+		_check((game._dark.color.a < 0.45 and bed._glow.modulate.a > 0.9) if on else (game._dark.color.a > 0.55 and bed._glow.modulate.a < 0.1), "and it's %s" % ("lighter" if on else "dark again"))
+		if on:
+			await _shot("153-night-lamp")
+	_check(bed.pal.mood == "sleep", "nobody wakes up")
+	# Longer than the night would have been without touching anything.
+	await _wait(3.0)
+	_check(game.step == bed and not bed.is_done and _find("Again") == null, "the night waits while she plays")
 	await _until(func() -> bool: return _find("Again") != null, 9.0)
 	await _wait(0.3)
 	await _shot("154-night-end")

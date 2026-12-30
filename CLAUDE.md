@@ -70,7 +70,7 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 - The order is hers: teeth, toilet, (hands,) pyjamas, bed. A step is a `NightStep` (`games/night/steps/`), with one thing to do at a time.
 - `hint()` always shows what comes next: the test `night-all` plays the whole game by only doing what the hand shows.
 - The animals share one body, so all clothes fit all of them. They are animals on purpose: they change clothes and sit on the toilet.
-- The end is calm: dark, stars to touch and a lullaby, no fanfare.
+- The end is calm: dark, stars to touch and a lullaby, no fanfare. The lamp can be turned on again: not everybody likes the dark.
 - Close-up faces must be friendly: a smile with white teeth, not a dark, wide open mouth. That was scary.
 
 ## Testing
