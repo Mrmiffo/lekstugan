@@ -87,3 +87,6 @@ Set `parts="menu soup"` to run only some. Look at the screenshots too: they have
 - An update only installs over the old app if it's signed with the same key: Godot's `debug.keystore`, which isn't in the repository.
   Uninstalling the app deletes the drawings.
 - An Android emulator has to be started with `-feature GLESDynamicVersion -gpu host`, or the app crashes at start.
+
+The version in `export_presets.cfg` (code and name) is raised once for each push to GitHub, just before it, and not for every change:
+everything since the last push goes into the same version. Builds in between keep the number, and can still be installed over each other.
