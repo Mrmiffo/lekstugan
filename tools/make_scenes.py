@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["svgelements", "shapely>=2", "pillow>=10", "numpy>=2", "scipy>=1.13"]
 # ///
-"""Draws the pictures for the colouring game and the puzzles. Run: uv run tools/make_scenes.py [name ...]
+"""Draws the pictures for the colouring game and the puzzles. Run: uv run tools/make_scenes.py [name ... or figures]
 
 Each scene is written once, as flat shapes in 360 x 250 units, and becomes:
   games/coloring/art/<name>_lines.png   only the outlines
@@ -10,6 +10,7 @@ Each scene is written once, as flat shapes in 360 x 250 units, and becomes:
   games/coloring/stencil_data.gd        the colours, and where the numbers are
   games/puzzle/art/<name>.svg           the finished picture, in colour
 and a small version of the first and the last, to choose from.
+FIGURES are things lifted out of the scenes, without a background, for the words: games/words/art/<name>.svg
 Shapes made with P, flat, E, R and C are areas to colour. T is only seen in the finished picture, L and ink only as ink.
 All characters are our own.
 """
@@ -480,7 +481,40 @@ SCENES = [popstar, trio, popcat, firedog, helicat, vetpup, tomte, gran, pepparka
           unicorn, mermaid, dragon, butterfly, castle, dino, rocket, octopus]
 
 
+# Which parts of a scene make the thing, first and last. Count again if the scene changes.
+FIGURES = {
+    'castle': (castle, 14, 35), 'dragon': (dragon, 16, 38), 'gran': (gran, 13, 24), 'lucia': (lucia, 15, 47), 'reindeer': (reindeer, 13, 38),
+    'rocket': (rocket, 18, 26), 'snowman': (snowman, 12, 33), 'tomte': (tomte, 12, 34), 'unicorn': (unicorn, 10, 28),
+    'palm': (dino, 7, 12), 'gift': (gran, 25, 28), 'shell': (mermaid, 39, 40),
+}
+
+
 # --- Making the files ---
+
+def figure(name):
+    scene, first, last = FIGURES[name]
+    parts = scene()[first:last + 1]
+    boxes = [SvgPath(d).bbox() for _, d, _, _ in parts]
+    x0, y0 = (min(b[i] for b in boxes) for i in (0, 1))
+    x1, y1 = (max(b[i] for b in boxes) for i in (2, 3))
+    size = max(x1 - x0, y1 - y0)
+    # Lines as thick as in the other small pictures.
+    more = max(size * .022 / LINE, 1)
+    edge = LINE * more / 2 + size * .01
+    svg = ''
+    for kind, d, c, w in parts:
+        if w:
+            svg += f'<path d="{d}" fill="{"none" if kind == "line" else COLORS[c]}" stroke="{INK}" stroke-width="{w * more:.2f}" stroke-linejoin="round" stroke-linecap="round"/>'
+        else:
+            svg += f'<path d="{d}" fill="{c}"/>'
+    w, h = x1 - x0 + edge * 2, y1 - y0 + edge * 2
+    k = 400 / max(w, h)
+    folder = ROOT / 'games/words/art'
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f'{name}.svg').write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{round(w * k)}" height="{round(h * k)}" viewBox="{x0 - edge:.1f} {y0 - edge:.1f} {w:.1f} {h:.1f}">{shade(svg)}</svg>\n', encoding='utf-8', newline='\n')
+
+
 
 def rings(d, scale):
     area = outline_of('path', {'d': d})
@@ -618,6 +652,9 @@ def make(scene):
 def main():
     from concurrent.futures import ProcessPoolExecutor
     wanted = sys.argv[1:]
+    for name in FIGURES:
+        if not wanted or name in wanted or 'figures' in wanted:
+            figure(name)
     with ProcessPoolExecutor(6) as pool:
         made = list(pool.map(make, [s for s in SCENES if not wanted or s.__name__ in wanted]))
     if wanted:

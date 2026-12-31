@@ -2,46 +2,14 @@ extends WritingGame
 ## Look at the picture and write the word, one letter at a time.
 ## With help the letters are shown. On her own she has to know them; if one goes wrong it's shown
 ## in its box, and after three times she sees how to write it.
+## The words are in core/words.gd.
 
-const KITCHEN := "res://games/cooking/art/%s.svg"
-const STAMP := "res://games/drawing/stamps/%s.svg"
-const MEADOW := "res://core/meadow/%s.svg"
-## From short to long. To add a word: a line here, with any picture in the game.
-const WORDS: Dictionary[String, String] = {
-	"sol": STAMP % "sun",
-	"bil": STAMP % "car",
-	"hus": STAMP % "house",
-	"ost": KITCHEN % "cheese",
-	"lök": KITCHEN % "onion",
-	"ägg": KITCHEN % "egg",
-	"ugn": KITCHEN % "step_oven",
-	"katt": STAMP % "cat",
-	"hund": STAMP % "dog",
-	"fisk": STAMP % "fish",
-	"hand": KITCHEN % "hand",
-	"sked": KITCHEN % "spoon",
-	"kniv": KITCHEN % "knife",
-	"visp": KITCHEN % "whisk",
-	"ljus": KITCHEN % "candle",
-	"moln": MEADOW % "cloud",
-	"smör": KITCHEN % "butter",
-	"mjöl": KITCHEN % "flour",
-	"tomat": KITCHEN % "tomato",
-	"morot": KITCHEN % "carrot",
-	"pizza": KITCHEN % "dish_pizza",
-	"pasta": KITCHEN % "dish_pasta",
-	"soppa": KITCHEN % "dish_soup",
-	"tårta": KITCHEN % "dish_cake",
-	"svamp": KITCHEN % "mushroom",
-	"krona": STAMP % "crown",
-	"mjölk": KITCHEN % "milk",
-	"blomma": STAMP % "flower",
-	"hjärta": STAMP % "heart",
-	"fjäril": STAMP % "butterfly",
-	"potatis": KITCHEN % "potato",
-	"stjärna": STAMP % "star",
-}
 const BOX := Vector2(168, 210)
+const BOX_GAP := 14
+## What all boxes may take up together, also beside a camera notch.
+const BOXES_WIDE := 1560.0
+const PICTURE_WIDE := 480.0
+const WORD_SIZE := 88
 const SHOWN := Color("c9c1dd")
 
 var _picture_view: TextureRect
@@ -56,13 +24,19 @@ func _ready() -> void:
 
 
 func items() -> Array[String]:
-	var all: Array[String] = []
-	all.assign(WORDS.keys())
-	return all
+	return Words.list()
+
+
+func columns() -> int:
+	return 7
+
+
+func per_page() -> int:
+	return 28
 
 
 func tile_picture(word: String) -> Control:
-	return _picture(WORDS[word])
+	return _picture(Words.picture(word))
 
 
 func make_play() -> Control:
@@ -71,14 +45,14 @@ func make_play() -> Control:
 	row.add_theme_constant_override("separation", 30)
 	var side := VBoxContainer.new()
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	side.custom_minimum_size.x = 480
+	side.custom_minimum_size.x = PICTURE_WIDE
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(side)
-	var card := make_card(Vector2(480, 480), 48)
-	_picture_view = _picture(WORDS["sol"])
+	var card := make_card(Vector2(PICTURE_WIDE, PICTURE_WIDE), 48)
+	_picture_view = _picture(Words.picture("sol"))
 	_fill(card, _picture_view, 50)
 	side.add_child(card)
-	_word = GameLabel.create("", 88)
+	_word = GameLabel.create("", WORD_SIZE)
 	# Always there, so that the picture doesn't jump when the word appears.
 	_word.custom_minimum_size.y = 120
 	side.add_child(_word)
@@ -92,7 +66,7 @@ func make_play() -> Control:
 	_boxes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boxes.alignment = BoxContainer.ALIGNMENT_CENTER
 	_boxes.custom_minimum_size.y = BOX.y
-	_boxes.add_theme_constant_override("separation", 14)
+	_boxes.add_theme_constant_override("separation", BOX_GAP)
 	column.add_child(_boxes)
 	pad = WritingPad.new()
 	pad.name = "Pad"
@@ -104,14 +78,16 @@ func make_play() -> Control:
 
 
 func begin() -> void:
-	_picture_view.texture = load(WORDS[item])
+	_picture_view.texture = load(Words.picture(item))
 	_word.text = ""
 	for child in _boxes.get_children():
 		_boxes.remove_child(child)
 		child.queue_free()
+	# Long words have narrower boxes.
+	var wide := minf(BOX.x, (BOXES_WIDE - BOX_GAP * (item.length() - 1)) / item.length())
 	for i in item.length():
 		var box := Panel.new()
-		box.custom_minimum_size = BOX
+		box.custom_minimum_size = Vector2(wide, BOX.y)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var view := HandLetters.create(_letter(i) if guided else "", SHOWN)
 		_fill(box, view, 16)
@@ -162,5 +138,14 @@ func _on_letter_done(_written: String) -> void:
 		return
 	_index += 1
 	_write()
-	_word.text = item.capitalize()
+	_show_word()
 	finish()
+
+
+## The whole word, under the picture and never wider than it.
+func _show_word() -> void:
+	_word.text = item.capitalize()
+	_word.add_theme_font_size_override("font_size", WORD_SIZE)
+	var wide := _word.get_combined_minimum_size().x
+	if wide > PICTURE_WIDE:
+		_word.add_theme_font_size_override("font_size", floori(WORD_SIZE * PICTURE_WIDE / wide))

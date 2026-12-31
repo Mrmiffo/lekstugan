@@ -6,6 +6,11 @@ signal solved
 
 const PICTURE := Vector2(250, 250)
 const WORD_HEIGHT := 150.0
+const WORD_SIZE := 84
+## Beside the word, on both sides together.
+const WORD_SPACE := 70.0
+## How far a card may be from the middle of its column.
+const ASIDE := 22.0
 const LINE := 24.0
 ## A finger may miss a card by this much.
 const NEAR := 28.0
@@ -99,7 +104,7 @@ func deal(pictures: Dictionary[String, String], with_help: bool) -> void:
 			# The columns are shifted, so that there are ways through.
 			var spare := maxf((between - card.size.y) / 2.0 - 8.0, 0.0)
 			var at := Vector2(size.x * COLUMNS[column], 30.0 + between * (row + 0.5))
-			at += Vector2(randf_range(-22, 22), randf_range(-1, 1) * minf(spare, 46.0))
+			at += Vector2(randf_range(-ASIDE, ASIDE), randf_range(-1, 1) * minf(spare, 46.0))
 			card.position = (at - card.size / 2.0).clamp(Vector2.ZERO, size - card.size)
 			# The home button is in the first corner.
 			if card.position.x < 170.0 and card.position.y < 170.0:
@@ -132,9 +137,15 @@ func _make_card(word: String, art: String, with_help: bool) -> Card:
 		card.letter.visible = with_help
 		card.add_child(card.letter)
 	else:
-		var label := GameLabel.create(word, 84)
+		var label := GameLabel.create(word, WORD_SIZE)
 		card.add_child(label)
-		card.size = Vector2(maxf(label.get_combined_minimum_size().x + 70.0, 260.0), WORD_HEIGHT)
+		# Long words are a bit smaller, so that two of them fit beside each other.
+		var room := size.x * (COLUMNS[1] - COLUMNS[0]) - ASIDE * 2.0 - 10.0 - WORD_SPACE
+		var wide := label.get_combined_minimum_size().x
+		if wide > room:
+			label.add_theme_font_size_override("font_size", floori(WORD_SIZE * room / wide))
+			wide = room
+		card.size = Vector2(maxf(wide + WORD_SPACE, 260.0), WORD_HEIGHT)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	return card

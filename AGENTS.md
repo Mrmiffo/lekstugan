@@ -19,6 +19,7 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 
 - `core/games.gd` lists the games in the menu. A new game is a folder in `games/` and a line there.
 - `core/`: autoloads `Settings`, `Sounds`, `Nav` and `Meadow` (the living background), and shared parts such as `IconButton`.
+- `core/words.gd`: all words with a picture, for Ord and Läsa.
 - `core/writing/`: handwriting, shared by Bokstäver, Ord, Siffror and Räkna.
 - `tools/`: makes all art and sound. `tests/`: not part of the app.
 
@@ -55,6 +56,15 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
   when somebody's digit isn't accepted, add its shape there first.
 - The bar of A, Å, Ä, H, E, F, f and t may be high or low and stick out (`BARS` in `letter_try.gd`): what counts is that it joins or crosses the right lines. Measure with `tests/judge_bars.gd`.
 - When help comes and most of the letter is there, it stays, and only what's missing is shown. Otherwise it's from the beginning.
+
+## Words
+
+- A new word is one line in `core/words.gd`: the word and a picture, any picture in the project. Every game about words gets it from there,
+  and makes pages and levels by length. Nothing else needs to change. The test `words` checks the whole list.
+- When a new game brings pictures of things she has a word for, add them to the list.
+- Two pictures that are easily mixed up go in `ALIKE` there, so that Läsa never shows them together.
+- If the picture only exists inside a puzzle scene, lift it out with `FIGURES` in `make_scenes.py`.
+- A game about words uses `Words.list()` and `Words.picture()`, never a list of its own.
 
 ## Colouring and puzzles
 

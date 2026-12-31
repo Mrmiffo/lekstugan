@@ -171,6 +171,7 @@ def shade(svg):
 
 
 def save(folder, name, svg):
+    (ROOT / folder).mkdir(parents=True, exist_ok=True)
     (ROOT / folder / (name + '.svg')).write_text(svg, encoding='utf-8', newline='\n')
 
 
@@ -671,6 +672,24 @@ def shop():
     art('shop', front('#ffe9bd', '#ff7fa5', group(30, 60, 0.36, e(64, 72, 52, 48, '#ff4d57'), p(star(64, 34, 24, 10), '#5bb537', line(INK, 6))), group(66, 56, 0.44, p('M8 52 L92 52 L50 130Z', '#f0bd72'), e(50, 40, 40, 34, '#9d8cf0')), group(102, 62, 0.28, e(64, 64, 56, 56, '#ffd257', line(INK, 9)))), w=156, h=156, k=2.5, folder='menu')
 
 
+def words():
+    """Pictures that only the words need (core/words.gd). The figures from the puzzles come from make_scenes.py."""
+    own = dict(folder='games/words/art')
+    scoop = lambda x, y, c: f'<g transform="translate({x} {y}) scale(0.62)">' + p('M10 62 Q10 8 60 8 Q110 8 110 62 Q118 74 108 82 Q100 88 92 80 Q86 94 74 90 Q66 88 62 82 Q54 98 42 90 Q34 86 32 80 Q22 90 12 82 Q2 74 10 62Z', c, line(INK, 9)) + '</g>'
+    art('ice_cream', p('M32 72 L96 72 L68 134 Q64 140 60 134Z', '#f0bd72'), l('M44 76 L72 122 M64 76 L78 100 M84 76 L56 122 M64 76 L50 100', '#c98a3d', 3.5), scoop(14, 32, '#ff9dbb'), scoop(40, 32, '#a56a45'), scoop(27, 2, '#fff0b3'), w=128, h=144, k=3, **own)
+    rail, rungs = 'M40 8 L40 136 M88 8 L88 136', 'M40 28 L88 28 M40 54 L88 54 M40 80 L88 80 M40 106 L88 106'
+    art('ladder', '<g transform="translate(64 72) rotate(12) scale(0.9) translate(-64 -72)">', l(rungs, INK, 13), l(rungs, '#f0bd72', 5), l(rail, INK, 17), l(rail, '#e3a765', 8), '</g>', w=128, h=144, k=3, **own)
+    art('shirt', p('M44 14 Q64 28 84 14 L104 22 L124 56 L102 68 L98 60 L98 112 Q98 118 92 118 L36 118 Q30 118 30 112 L30 60 L26 68 L4 56 L24 22Z', '#4bb58a'), l('M44 14 Q64 34 84 14', INK, 5), p(star(64, 74, 20, 9), '#ffd23f', line(INK, 5)), k=3, **own)
+    art('trousers', p('M30 10 L98 10 L110 112 Q110 118 104 118 L78 118 Q73 118 72 112 L64 54 L56 112 Q55 118 50 118 L24 118 Q18 118 18 112Z', '#5b7fd0'), l('M29 27 L99 27 M64 27 L64 54', INK, 5), l('M36 40 Q38 50 46 52 M92 40 Q90 50 82 52', '#3f5fae', 5), e(64, 19, 3.5, 3.5, '#ffd23f', N), k=3, **own)
+    bar = ''.join(r(20 + 30 * i, 14 + 27 * j, 28, 25, 5, '#9a5f3c', line(INK, 4)) for i in range(3) for j in range(4))
+    art('chocolate', '<g transform="translate(66 72) rotate(12) translate(-64 -72)">', r(12, 6, 104, 132, 10, '#7d4a2f'), bar, p('M8 74 L20 66 L32 74 L44 66 L56 74 L68 66 L80 74 L92 66 L104 74 L120 66 L120 134 Q120 142 112 142 L16 142 Q8 142 8 134Z', '#ff7fa5'), r(24, 90, 80, 32, 10, '#fffdf8', line(INK, 5)), p('M64 116 C46 104 50 94 57 94 Q63 94 64 100 Q65 94 71 94 C78 94 82 104 64 116Z', '#e8173d', N), '</g>', w=132, h=150, k=3, **own)
+    legs = 'M58 104 L58 124 M50 126 L58 122 L66 126 M80 104 L80 124 M72 126 L80 122 L88 126'
+    art('bird', l(legs, INK, 9), l(legs, '#ff9f2e', 3.5), p('M96 76 L124 62 L122 88 L98 98Z', '#c93650'), p('M26 48 L6 58 L28 66Z', '#ff9f2e'), p('M24 52 Q26 20 58 20 Q84 22 90 52 Q100 62 106 78 Q98 108 68 108 Q30 106 24 52Z', '#ef4b5f'), p('M56 66 Q78 58 92 76 Q84 94 66 92 Q54 84 56 66Z', '#ffd23f'), '<g class="face">' + e(44, 46, 5, 6.4, INK, N) + e(45.6, 43.6, 1.9, 2.2, '#ffffff', N) + e(42, 62, 6, 4, '#ff9fb0', N) + '</g>', w=130, h=132, k=3, **own)
+    # The head from the bedtime game, without the body's space around it.
+    svg = (ROOT / 'games/night/art/rabbit_smile.svg').read_text(encoding='utf-8')
+    save(own['folder'], 'rabbit', re.sub(r'width="\d+" height="\d+" viewBox="[^"]+"', 'width="400" height="400" viewBox="18 0 92 92"', svg, count=1))
+
+
 def icons_and_stamps():
     teeth = [rotate(box(53, 6, 75, 40), 45 * i, origin=(64, 64)) for i in range(8)]
     wheel = unary_union([Point(64, 64).buffer(42, 24), *teeth]).buffer(-4).buffer(8).buffer(-4)
@@ -691,4 +710,5 @@ if __name__ == '__main__':
     ambulance()
     night()
     shop()
+    words()
     icons_and_stamps()

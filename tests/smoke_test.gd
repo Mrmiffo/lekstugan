@@ -1,7 +1,7 @@
 extends Node
 ## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
 ## Options after "--":
-##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, letters-bar, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, night-bath, night-bed, night-all, night-leave, shop-orders, shop-ice, shop-vegetables, shop-grocery, shop-alone, shop-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, letters-bar, trace-1 to trace-6, words, words-alone, words-capitals, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, night-bath, night-bed, night-all, night-leave, shop-orders, shop-ice, shop-vegetables, shop-grocery, shop-alone, shop-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
 ##   --shots=<folder>                save screenshots, and a recording of the sound
 
 const TIMEOUT := 50.0
@@ -68,6 +68,8 @@ func _ready() -> void:
 		await _test_words()
 	if _part in ["all", "words-alone"]:
 		await _test_words_alone()
+	if _part in ["all", "words-capitals"]:
+		await _test_words_capitals()
 	if _part in ["all", "words-both"]:
 		await _test_words_both(false)
 	if _part in ["all", "words-both-capitals"]:
@@ -388,15 +390,6 @@ func _test_capitals() -> void:
 		(get_tree().current_scene as WritingGame)._show_end()
 		await _wait(0.2)
 		_check_capitals(game + ", the end")
-	var words := get_tree().current_scene as WritingGame
-	for word in words.items():
-		words.start(word)
-		words._word.text = word
-		await _wait(0.1)
-		_check_capitals("the word " + word)
-		if word == "stjärna":
-			_check(words._view(0).letters == "S", "the letters to write are capitals too")
-			await _shot("46-word-capitals")
 	Nav.open("res://games/night/night.tscn")
 	await _wait(0.5)
 	_check_capitals("bedtime")
@@ -983,14 +976,84 @@ func _test_all_letters(share: int) -> void:
 				await _shot("44-letter-%d-%s" % [i, "guided" if level else "alone"])
 
 
+## Everything a new word in core/words.gd may have wrong.
+func _check_word_list() -> void:
+	var wrong: Array[String] = []
+	var pictures := {}
+	for word in Words.ALL:
+		var art := Words.picture(word)
+		if not ResourceLoader.exists(art):
+			wrong.append("%s has no picture: %s" % [word, art])
+		if pictures.has(art):
+			wrong.append("%s and %s have the same picture" % [word, pictures[art]])
+		pictures[art] = word
+		if word.length() < Words.LEAST or word.length() > Words.MOST:
+			wrong.append("%s should have %d to %d letters" % [word, Words.LEAST, Words.MOST])
+		for letter in word:
+			if letter != letter.to_lower() or not LetterShapes.has(letter) or not LetterShapes.has(letter.to_upper()):
+				wrong.append("'%s' in %s can't be written" % [letter, word])
+	for group: Array in Words.ALIKE:
+		for word: String in group:
+			if not Words.ALL.has(word):
+				wrong.append("%s is in ALIKE, but isn't a word" % word)
+	for problem in wrong:
+		_check(false, problem)
+	_check(wrong.is_empty() and Words.list().size() == Words.ALL.size(), "all %d words are fine" % Words.ALL.size())
+
+
+## Every word is on one of the pages, large enough. Leaves the last page open.
+func _check_word_pages(game: WritingGame) -> void:
+	var screen := get_tree().root.get_visible_rect().grow(-10)
+	var seen: Array[String] = []
+	_check(not (_find("PreviousPage") as Control).visible, "nothing before the first page")
+	for page in game.last_page() + 1:
+		for word: String in game._tiles:
+			var tile := _find("Pick_" + word) as Control
+			seen.append(word)
+			if not screen.encloses(tile.get_global_rect()) or minf(tile.size.x, tile.size.y) < 140.0:
+				_check(false, word + " is in view and big enough")
+		for by: int in game._arrows:
+			var arrow := game._arrows[by].get_global_rect()
+			if game._arrows[by].visible:
+				_check(screen.encloses(arrow) and not game._pages.get_global_rect().intersects(arrow), "the arrow is in view, beside the words")
+		await _shot("45-words-%d" % (page + 1))
+		if page < game.last_page():
+			await _tap_node("NextPage")
+			await _wait(0.5)
+	_check(seen == game.items(), "all %d words are on the %d pages, once each" % [seen.size(), game.last_page() + 1])
+	_check(not (_find("NextPage") as Control).visible, "nothing after the last page")
+
+
+## Turns to the right page, like she would.
+func _tap_word(game: WritingGame, word: String) -> void:
+	var page := game.items().find(word) / game.per_page()
+	while game._page != page:
+		await _tap_node("NextPage" if game._page < page else "PreviousPage")
+		await _wait(0.45)
+	await _tap_node("Pick_" + word)
+
+
 func _test_words() -> void:
+	_check_word_list()
 	var game := await _open_writing("Ord")
-	_check_picker(game)
-	_check(game.items().all(func(word: String) -> bool:
-		return Array(word.split("")).all(func(letter: String) -> bool: return LetterShapes.has(letter) and LetterShapes.has(letter.to_upper()))),
-			"all letters of all words can be written")
-	await _shot("45-words")
-	await _tap_node("Pick_sol")
+	await _check_word_pages(game)
+	var last := game.last_page()
+	await _swipe(Vector2(1500, 500), Vector2(700, 520))
+	_check(game._page == last and game._picker != null, "a swipe at the end does nothing")
+	await _swipe(Vector2(700, 300), Vector2(1500, 320))
+	_check(game._page == last - 1 and game._picker != null, "a swipe turns the page and opens no word")
+	await _tap_word(game, "enhörning")
+	await _wait(0.4)
+	_check(game.item == "enhörning", "a word on the last page opens")
+	game._show_word()
+	await _wait(0.1)
+	var screen := get_tree().root.get_visible_rect().grow(-10)
+	_check(screen.encloses(game._boxes.get_child(0).get_global_rect()) and screen.encloses(game._boxes.get_child(8).get_global_rect()), "a long word fits")
+	await _shot("46-word-long")
+	await _tap_node("Home")
+	await _wait(0.3)
+	_check(game._page == last, "and home leads back to its page")
+	await _tap_word(game, "sol")
 	await _wait(0.4)
 	var pad := _find("Pad") as WritingPad
 	_check(game._view(0).letters == "s" and game._view(2).letters == "l", "the letters are shown")
@@ -1004,7 +1067,7 @@ func _test_words() -> void:
 	await _wait(2.0)
 	await _tap_node("Next")
 	await _wait(0.3)
-	_check(game.item == "bil", "the next word")
+	_check(game.item == game.items()[1], "the next word")
 	_check(Sounds.tune == "words", "it has its own tune")
 
 
@@ -1012,7 +1075,7 @@ func _test_words_alone() -> void:
 	var game := await _open_writing("Ord")
 	var pad := _find("Pad") as WritingPad
 	await _tap_node("Alone")
-	await _tap_node("Pick_lök")
+	await _tap_word(game, "lök")
 	await _wait(0.4)
 	_check(game._view(0).letters == "" and not pad.is_helping(), "no letters are shown on her own")
 	var middle := pad._left
@@ -1045,6 +1108,24 @@ func _test_words_alone() -> void:
 	_check(Sounds.tune == "meadow", "with the menu's tune")
 
 
+func _test_words_capitals() -> void:
+	Settings.capitals = true
+	var words := await _open_writing("Ord")
+	for page in words.last_page() + 1:
+		_check_capitals("the words, page %d" % (page + 1))
+		words._turn(1)
+		await _wait(0.4)
+	for word in words.items():
+		words.start(word)
+		words._show_word()
+		await _wait(0.05)
+		_check_capitals("the word " + word)
+		if word == "stjärna":
+			_check(words._view(0).letters == "S", "the letters to write are capitals too")
+			await _shot("46-word-capitals")
+	Settings.capitals = false
+
+
 ## Capitals and small letters are both fine, whatever the grown-ups have chosen.
 func _test_words_both(capitals: bool) -> void:
 	Settings.capitals = capitals
@@ -1052,7 +1133,7 @@ func _test_words_both(capitals: bool) -> void:
 	var pad := _find("Pad") as WritingPad
 	await _tap_node("Alone")
 	for written: String in ["sked", "SKED", "visp", "VISP", "hjärta"]:
-		await _tap_node("Pick_" + written.to_lower())
+		await _tap_word(game, written.to_lower())
 		await _wait(0.4)
 		_misses = 0
 		for i in written.length():
@@ -1809,17 +1890,39 @@ func _card(board: MatchBoard, word: String, is_picture: bool) -> Vector2:
 	return Vector2.ZERO
 
 
+## The longest words of all together, in small letters and in capitals.
+func _check_long_words(board: MatchBoard) -> void:
+	var longest: Dictionary[String, String] = {}
+	for word: String in Words.list().slice(-6):
+		longest[word] = Words.picture(word)
+	for capitals: bool in [false, true]:
+		Settings.capitals = capitals
+		var apart := true
+		var smallest := 999
+		for i in 200:
+			board.deal(longest, true)
+			for card in board.cards:
+				if not card.is_picture:
+					smallest = mini(smallest, (card.get_child(0) as Label).get_theme_font_size("font_size"))
+				for other in board.cards:
+					apart = apart and (other == card or not Rect2(other.position, other.size).intersects(Rect2(card.position, card.size)))
+		_check(apart and smallest >= 50, "the longest words fit beside each other%s, %d high" % [" in capitals" if capitals else "", smallest])
+		await _wait(0.1)
+		await _shot("82-reading-longest" + ("-capitals" if capitals else ""))
+	Settings.capitals = false
+
+
 func _test_reading(guided: bool) -> void:
 	var script: GDScript = load("res://games/reading/reading.gd")
-	var words: Array[String] = script.words()
-	_check(words.size() >= 45 and words.all(func(word: String) -> bool: return ResourceLoader.exists(script.art_for(word))),
-			"all %d words have a picture" % words.size())
 	for level: String in script.LEVELS:
 		for i in 30:
 			var some: Array[String] = script.pick(level)
 			var letters := {}
 			for word in some:
 				letters[word[0]] = true
+				for other in some:
+					if other != word and Words.are_alike(word, other):
+						_check(false, "%s and %s aren't on the same board" % [word, other])
 			var different := some.duplicate()
 			different.sort()
 			_failures += 0 if some.size() == script.LEVELS[level][0] and different.all(func(word: String) -> bool: return different.count(word) == 1) else 1
@@ -1883,6 +1986,10 @@ func _test_reading(guided: bool) -> void:
 		_check(WritingProgress.is_finished("reading", level, guided), level + " is finished")
 		await _wait(2.1)
 		_check(_find("Next") != null, "again or the next one")
+	if guided:
+		game.start("long")
+		await _wait(0.3)
+		await _check_long_words(game.board)
 	_heard(["right", "undo", "done", "fanfare", "scribble"])
 
 

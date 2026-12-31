@@ -1,36 +1,13 @@
 extends WritingGame
 ## Read the words and draw a line from each one to its picture, or the other way around.
 ## The line follows her finger, and may go anywhere on the way: only where it starts and ends counts.
-## With help the pictures show their first letter.
+## With help the pictures show their first letter. The words are in core/words.gd.
 
-const Words := preload("res://games/words/words.gd")
-const KITCHEN := "res://games/cooking/art/%s.svg"
-## In addition to the words in the word game.
-const MORE: Dictionary[String, String] = {
-	"olja": KITCHEN % "oil",
-	"skål": KITCHEN % "step_bowl",
-	"kakor": KITCHEN % "dish_cookies",
-	"penna": "res://core/icons/pencil.svg",
-	"kavel": KITCHEN % "pin",
-	"pensel": "res://core/icons/brush.svg",
-	"gaffel": KITCHEN % "fork",
-	"muffin": KITCHEN % "dish_muffins",
-	"socker": KITCHEN % "sugar",
-	"vatten": KITCHEN % "water",
-	"blåbär": KITCHEN % "blueberry",
-	"choklad": KITCHEN % "chocolate",
-	"körsbär": KITCHEN % "cherry",
-	"kastrull": KITCHEN % "step_stove",
-	"regnbåge": "res://games/drawing/stamps/rainbow.svg",
-	"purjolök": KITCHEN % "leek",
-	"kockmössa": KITCHEN % "chef_hat",
-	"jordgubbe": KITCHEN % "strawberry",
-}
 ## How many pairs, the shortest and longest word, and an example for the tile.
 const LEVELS: Dictionary[String, Array] = {
 	"short": [4, 2, 4, "sol"],
 	"middle": [5, 4, 6, "tomat"],
-	"long": [6, 6, 9, "jordgubbe"],
+	"long": [6, 6, Words.MOST, "jordgubbe"],
 }
 const BOARDS := 3
 
@@ -60,7 +37,7 @@ func tile_picture(level: String) -> Control:
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 10)
-	var picture := _picture(art_for(word))
+	var picture := _picture(Words.picture(word))
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(picture)
 	# The end page has smaller tiles.
@@ -68,19 +45,10 @@ func tile_picture(level: String) -> Control:
 	return column
 
 
-static func words() -> Array[String]:
-	var all: Array[String] = []
-	all.assign(Words.WORDS.keys() + MORE.keys())
-	return all
-
-
-static func art_for(word: String) -> String:
-	return Words.WORDS.get(word, MORE.get(word, ""))
-
-
-## The words for one board. The first time they all begin with different letters, later on she has to read further.
+## The words for one board. The short ones all begin with different letters, with the long ones she has to read further.
+## Pictures that are easily mixed up are never on the same board.
 static func pick(level: String, not_these: Array[String] = []) -> Array[String]:
-	var fits := words().filter(func(word: String) -> bool:
+	var fits := Words.list().filter(func(word: String) -> bool:
 		return word.length() >= LEVELS[level][1] and word.length() <= LEVELS[level][2])
 	fits.shuffle()
 	# Those she hasn't seen come first.
@@ -96,7 +64,7 @@ static func pick(level: String, not_these: Array[String] = []) -> Array[String]:
 		if next == "":
 			next = fits[0]
 		picked.append(next)
-		fits.erase(next)
+		fits = fits.filter(func(word: String) -> bool: return word != next and not Words.are_alike(word, next))
 	return picked
 
 
@@ -141,7 +109,7 @@ func _next_board() -> void:
 	_used.append_array(chosen)
 	var pictures: Dictionary[String, String] = {}
 	for word in chosen:
-		pictures[word] = art_for(word)
+		pictures[word] = Words.picture(word)
 	var now := _round
 	board.clear()
 	# The board gets its size when the page has been laid out.

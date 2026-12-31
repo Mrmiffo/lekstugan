@@ -5,6 +5,8 @@ extends Control
 ## The games fill in the functions at the top.
 
 const HEADER := 150.0
+## How far a finger moves sideways to turn the page.
+const SWIPE := 90.0
 const COLORS: Array[Color] = [
 	Color("ff5d8f"), Color("ff8a1f"), Color("2fae6b"), Color("2b9fe6"), Color("8a63e8"),
 ]
@@ -24,6 +26,15 @@ var _play: Control
 var _end: Control
 var _levels: Dictionary[bool, IconButton] = {}
 var _tiles: Dictionary[String, IconButton] = {}
+## With many tiles there are pages of them, with arrows at the sides. A swipe works too.
+var _pages: Control
+var _grid: GridContainer
+var _page := 0
+var _arrows: Dictionary[int, IconButton] = {}
+var _finger := -1
+var _pressed_at := Vector2.ZERO
+## Until the next touch, so that the tile under a swipe doesn't open.
+var _swiped := false
 ## Counts up when she leaves, so that nothing that was waiting still happens.
 var _round := 0
 
@@ -41,6 +52,11 @@ func tile_picture(_item: String) -> Control:
 
 func columns() -> int:
 	return 8
+
+
+## How many tiles there's room for. Zero if they all fit on one page.
+func per_page() -> int:
+	return 0
 
 
 func make_play() -> Control:
@@ -114,6 +130,9 @@ func _leave() -> void:
 			page.queue_free()
 	_picker = null
 	_end = null
+	_pages = null
+	_grid = null
+	_arrows.clear()
 	_tiles.clear()
 	_levels.clear()
 
@@ -140,24 +159,121 @@ func _show_picker() -> void:
 	levels.add_child(_level("Med hjälp", "res://games/cooking/art/hand.svg", true))
 	levels.add_child(_level("Själv", "res://core/icons/pencil.svg", false))
 
+	if per_page() == 0:
+		_grid = _make_grid(items())
+		_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(_grid)
+	else:
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 16)
+		column.add_child(row)
+		row.add_child(_arrow("previous", -1))
+		_pages = Control.new()
+		_pages.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_pages.clip_contents = true
+		row.add_child(_pages)
+		row.add_child(_arrow("next", 1))
+		# Back to where she was.
+		_page = maxi(items().find(item), 0) / per_page()
+		_fill_page()
+	_show_level()
+
+
+func last_page() -> int:
+	return (items().size() - 1) / per_page() if per_page() else 0
+
+
+## Keeps its place when there's nothing more that way.
+func _arrow(art: String, by: int) -> Control:
+	var place := CenterContainer.new()
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place.custom_minimum_size.x = 120
+	var button := IconButton.create("res://core/icons/%s.svg" % art, Color("fff1c9"), Vector2(120, 260))
+	button.name = art.capitalize() + "Page"
+	button.sound = ""
+	place.add_child(button)
+	button.pressed.connect(func() -> void:
+		if not _swiped:
+			_turn(by))
+	_arrows[by] = button
+	return place
+
+
+func _fill_page() -> void:
+	_tiles.clear()
+	_grid = _make_grid(items().slice(_page * per_page(), (_page + 1) * per_page()))
+	_pages.add_child(_grid)
+	_grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for by in _arrows:
+		_arrows[by].visible = _page + by >= 0 and _page + by <= last_page()
+
+
+func _turn(by: int) -> void:
+	if _page + by < 0 or _page + by > last_page():
+		return
+	Sounds.play("page")
+	var old := _grid
+	_page += by
+	_fill_page()
+	_show_level()
+	# The old page goes out as the new one comes in, and can't be pressed on the way.
+	for tile in old.get_children():
+		tile.name = "Old"
+		if tile is IconButton:
+			tile.disabled = true
+	var wide := _pages.size.x
+	_grid.position.x = by * wide
+	var slide := _grid.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	slide.tween_property(_grid, "position:x", 0.0, 0.3)
+	slide.tween_property(old, "position:x", -by * wide, 0.3)
+	slide.chain().tween_callback(old.queue_free)
+
+
+func _input(event: InputEvent) -> void:
+	var touch := event as InputEventScreenTouch
+	if touch == null or _pages == null:
+		return
+	if touch.pressed and _finger == -1:
+		_finger = touch.index
+		_pressed_at = touch.position
+		_swiped = false
+	elif not touch.pressed and touch.index == _finger:
+		_finger = -1
+		var moved := touch.position - _pressed_at
+		if absf(moved.x) > SWIPE and absf(moved.x) > absf(moved.y):
+			_swiped = true
+			_turn(-1 if moved.x > 0.0 else 1)
+
+
+func _make_grid(on_page: Array[String]) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grid.columns = columns()
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 16)
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(grid)
-	for name_of in items():
+	for name_of in on_page:
 		var tile := IconButton.create("", TILE, Vector2(120, 120))
 		tile.name = "Pick_" + name_of
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tile.pressed.connect(start.bind(name_of))
+		tile.pressed.connect(func() -> void:
+			if not _swiped:
+				start(name_of))
 		_fill(tile, tile_picture(name_of), 22)
 		grid.add_child(tile)
 		_tiles[name_of] = tile
 		_add_prizes(tile, name_of)
-	_show_level()
+	# The last page has tiles of the same size.
+	for i in per_page() - on_page.size():
+		var space := Control.new()
+		space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		grid.add_child(space)
+	return grid
 
 
 ## A star for having done it with help, and a crown for having done it on her own.
