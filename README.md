@@ -14,6 +14,7 @@ Mini-games for small children, in Swedish, in one Android app. No ads, no purcha
 - **Polis**: chase a robber or a speeding car around the city
 - **Ambulans**: drive to somebody who has hurt themselves, help them, and take them to the hospital
 - **Godnatt**: help an animal get ready for bed: teeth, toilet, hands, pyjamas and into bed
+- **Affär**: run an ice cream shop, a vegetable stand or a grocery store: sell, add up, and give change in Swedish money
 - **Ängen**: a meadow to play with, to the left of the menu
 
 Made with [Godot](https://godotengine.org) 4.7.2. See [AGENTS.md](AGENTS.md) for how it's put together, tested and built.

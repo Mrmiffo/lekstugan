@@ -87,6 +87,15 @@ Made with Godot 4.7.2 (GDScript only, `gl_compatibility`), landscape, 2240x1080.
 - The end is calm: dark, stars to touch and a lullaby, no fanfare. The lamp can be turned on again: not everybody likes the dark.
 - Close-up faces must be friendly: a smile with white teeth, not a dark, wide open mouth. That was scary.
 
+## The shops (Affär)
+
+- It's about money: every price is whole kronor, the till adds up while she works, and every customer pays too much, so there's always change to give.
+  Three customers, with at most 20, 50 and 100 kronor. Prices and orders are in `shop_orders.gd`: keep them so that all coins are needed.
+- What to sell is a `ShopStep` (`games/shop/steps/`), and `change.gd` comes after each of them. A tap does the same as dragging.
+- Any coins and notes are right as long as the sum is. With help a bar shows how much each of them fills.
+  On her own she sees no answer until she has been wrong twice.
+- The money has the colours and sizes of Swedish coins and notes, but our own pictures. Never copy the real ones.
+
 ## Testing
 
 `tests/run.sh <Godot console exe> [folder for screenshots]` runs everything, twelve parts at a time, in a bit more than two minutes.

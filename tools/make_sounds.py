@@ -231,6 +231,10 @@ EFFECTS = {
                                              (1.0, .5 * drops(r, 1.0, 30, 220, 560) * np.sin(np.pi * time(1.0))))),
     "quack": ("The rubber duck", .34, lambda r: quack(r)),
     "yawn": ("Somebody is sleepy", .30, lambda r: yawn(r)),
+    # The shops
+    "beep": ("The scanner", .22, lambda r: partials(1320, .13, [(1, 1, .2), (2, .25, .2), (3, .12, .2)], .004) * np.minimum((.13 - time(.13)) / .02, 1).clip(0)),
+    "coin": ("A coin", .30, lambda r: mix((0, partials(2350, .3, [(1, 1, .07), (1.52, .7, .05), (2.63, .5, .03)], .001)), (.06, .5 * partials(2600, .25, [(1, 1, .05), (1.52, .6, .04)], .001)))),
+    "register": ("The till, when the customer has paid", .38, lambda r: mix((0, .6 * slide(300, 180, .08, .03)), (.03, .5 * noise(r, .09, 1500, 6000) * hit(.09, .02)), (.12, bell(hertz("E6"), .9)), (.2, .8 * bell(hertz("B6"), .9)))),
     # Kitchen
     "egg_tap": ("Tapping the egg", .38, lambda r: mix((0, .8 * noise(r, .04, 1500, 6000) * hit(.04, .006)), (0, slide(1250, 900, .05, .014)))),
     "egg_crack": ("The egg breaks", .46, lambda r: mix((0, grains(r, .22, 16, 1500, 7000)), (0, .7 * slide(1100, 700, .05, .015)))),
@@ -401,6 +405,15 @@ TUNES = {
               "Bb5:.5 C6:.5 D6:1 Bb5:1 F5:1  A5:.5 Bb5:.5 C6:1 A5:1 F5:1  G5:1 C6:1 E5:1 G5:1  C6:2 -:2"},
         [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
         "", "-:.5 3:.5 5:.5 3:.5 -:.5 3:.5 5:.5 3:.5", "R:1 -:1 5:1 -:1", (music_box, pluck, bass), (.28, .14, .32), "w-h---h-", .05),
+    "shop": Tune(
+        "The shops: cheerful, with a skip in it", 116, 4,
+        {"A": "C Am F G C Am Dm G", "B": "F C G Am F C G C"},
+        {"A": "E5:.5 G5:.5 C6:1 G5:1 E5:1  A5:.5 C6:.5 E6:1 C6:1 A5:1  F5:.5 A5:.5 C6:1 A5:.5 F5:.5 A5:1  G5:2 D5:1 -:1 "
+              "E5:.5 E5:.5 G5:1 C6:1 B5:1  A5:1 E5:1 C6:1 A5:1  F5:.5 A5:.5 D6:1 C6:1 A5:1  B5:1 A5:1 G5:1 -:1",
+         "B": "A5:1 C6:1 F6:1 C6:1  G5:1 C6:1 E6:2  D6:1 B5:1 G5:1 B5:1  C6:2 A5:1 -:1 "
+              "A5:.5 C6:.5 A5:1 F5:1 A5:1  G5:.5 C6:.5 G5:1 E5:1 G5:1  B5:1 D6:1 B5:1 G5:1  C6:2 -:2"},
+        [("A", ""), ("A", "A"), ("B", "B"), ("A", "A")],
+        "", "R:.5 -:.5 5:.5 3:.5 8:.5 -:.5 5:.5 3:.5", "R:1 -:1 5:1 -:1", (marimba, pluck, bass), (.30, .13, .33), "w-h---h-", .08),
     "night": Tune(
         "Bedtime: a lullaby", 76, 3,
         {"A": "F Dm Bb C F Dm Gm C", "B": "Bb F Gm C Bb F C F"},

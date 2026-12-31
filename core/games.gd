@@ -81,4 +81,10 @@ const LIST: Array[Dictionary] = [
 		"icon": "res://menu/night.svg",
 		"color": Color("c5cdf7"),
 	},
+	{
+		"title": "Affär",
+		"scene": "res://games/shop/shop.tscn",
+		"icon": "res://menu/shop.svg",
+		"color": Color("ffc6dc"),
+	},
 ]

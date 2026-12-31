@@ -1,7 +1,7 @@
 extends Node
 ## Plays through the app with simulated touches. Run with tests/smoke_test.tscn.
 ## Options after "--":
-##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, letters-bar, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, night-bath, night-bed, night-all, night-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
+##   --part=menu, settings, capitals, meadow, draw, colors, gallery, letters, letters-alone, letters-bar, trace-1 to trace-6, words, words-alone, words-both, words-both-capitals, numbers, numbers-alone, sums, sums-alone, sums-small to sums-times, reading, reading-alone, coloring, coloring-tools, puzzle-12, puzzle-24, puzzle-40, puzzle-own, fire-small, fire-middle, fire-large, police-small, police-middle, police-large, ambulance-small, ambulance-middle, ambulance-large, ambulance-large-end, ambulance-leave, night-bath, night-bed, night-all, night-leave, shop-orders, shop-ice, shop-vegetables, shop-grocery, shop-alone, shop-leave, bites, a recipe such as cake, or clumsy-cake  run one part (they can run at the same time)
 ##   --shots=<folder>                save screenshots, and a recording of the sound
 
 const TIMEOUT := 50.0
@@ -127,6 +127,15 @@ func _ready() -> void:
 		await _test_night_all()
 	if _part in ["all", "night-leave"]:
 		await _test_night_leave()
+	if _part in ["all", "shop-orders"]:
+		_test_shop_orders()
+	for shop: String in ShopGame.SHOPS:
+		if _part in ["all", "shop-" + shop]:
+			await _test_shop(shop)
+	if _part in ["all", "shop-alone"]:
+		await _test_shop_alone()
+	if _part in ["all", "shop-leave"]:
+		await _test_shop_leave()
 	if _part in ["all", "bites"]:
 		await _test_bites()
 	for recipe in CookRecipes.BAKE + CookRecipes.COOK:
@@ -391,6 +400,13 @@ func _test_capitals() -> void:
 	Nav.open("res://games/night/night.tscn")
 	await _wait(0.5)
 	_check_capitals("bedtime")
+	for shop: String in ShopGame.SHOPS:
+		Nav.open("res://games/shop/shop.tscn")
+		await _wait(0.5)
+		_check_capitals("the shops")
+		await _tap_node("Pick_" + shop)
+		await _wait(1.5)
+		_check_capitals("the shop " + shop)
 	Settings.capitals = false
 
 
@@ -2629,12 +2645,12 @@ func _open_night(who: String) -> NightGame:
 	return get_tree().current_scene as NightGame
 
 
-func _at(game: NightGame, on_stage: Vector2) -> Vector2:
+func _at(game: Control, on_stage: Vector2) -> Vector2:
 	return game._board.global_position + game._stage.position + on_stage * game._stage.scale
 
 
 ## From one place on the stage to the others.
-func _drag_along(game: NightGame, places: Array, lift := true) -> void:
+func _drag_along(game: Control, places: Array, lift := true) -> void:
 	_touch(0, _at(game, places[0]), true)
 	await get_tree().process_frame
 	for i in range(1, places.size()):
@@ -2896,3 +2912,233 @@ func _test_night_leave() -> void:
 	await _tap_node("Home")
 	await _wait(0.4)
 	_check(_find("OpenGodnatt") != null and _menu_page() == 2, "and home to the page she came from")
+
+
+# --- The shops ---
+
+func _test_shop_orders() -> void:
+	for shop: String in ShopGame.SHOPS:
+		for number in ShopGame.CUSTOMERS:
+			var low := 999
+			var high := 0
+			var wrong := 0
+			var used := {}
+			for i in 400:
+				var order := ShopOrders.make(shop, number)
+				var paid: Array[int] = []
+				paid.assign(order["paid"])
+				var due: int = Money.sum(paid) - order["total"]
+				low = mini(low, order["total"])
+				high = maxi(high, order["total"])
+				wrong += int(due <= 0 or Money.sum(paid) > ShopOrders.MOST[number] or Money.sum(Money.fewest(due)) != due)
+				for one in paid:
+					# Nothing that isn't needed.
+					wrong += int(one <= due)
+				for one in Money.fewest(due):
+					used[one] = true
+			_check(wrong == 0, "%s, customer %d: %d to %d kr, always paid with a little too much. Change needs %s" % [shop, number + 1, low, high, used.keys()])
+
+
+func _open_shop(shop: String, guided := true) -> ShopGame:
+	Nav.home()
+	await _wait(0.4)
+	if _menu_page() == 1:
+		await _tap_node("NextPage")
+		await _wait(0.5)
+	await _tap_node("OpenAffär")
+	await _wait(0.5)
+	await _tap_node("Guided" if guided else "Alone")
+	await _wait(0.2)
+	if shop == "ice":
+		await _shot("160-shops")
+	await _tap_node("Pick_" + shop)
+	return get_tree().current_scene as ShopGame
+
+
+func _shop_ready(game: ShopGame) -> void:
+	await _until(func() -> bool: return game.step != null and not game._changing and not game.step.busy, 6.0)
+	_check(not game._changing and not game.step.busy, "the customer is there")
+
+
+## Does what the hand shows, until this step is finished.
+func _follow_shop(game: ShopGame, shots := "") -> void:
+	var step := game.step
+	var frame := Rect2(0, 0, 1920, 1080)
+	for i in 60:
+		await _until(func() -> bool: return game.step != step or step.is_done or not step.hint().is_empty(), 6.0)
+		if game.step != step or step.is_done:
+			return
+		var way := Array(step.hint())
+		if way.is_empty() or not way.all(func(at: Vector2) -> bool: return frame.has_point(at)):
+			_check(false, "the hand shows something on the screen")
+			return
+		if way.size() == 1:
+			await _tap(_at(game, way[0]))
+		else:
+			await _drag_along(game, way)
+		if shots and i < 6:
+			await _wait(0.45)
+			await _shot("%s-%d" % [shots, i + 1])
+	_check(false, "it comes to an end")
+
+
+func _test_shop(shop: String) -> void:
+	var game := await _open_shop(shop)
+	var people := {}
+	for number in ShopGame.CUSTOMERS:
+		await _shop_ready(game)
+		people[game.customer.who] = true
+		var order := game._order
+		await _wait(0.4)
+		await _shot("161-%s-%d" % [shop, number + 1])
+		if number == 0:
+			await _check_wrong_goods(game, shop)
+			await _wait(ShopGame.HINT_AFTER + 0.6)
+			_check(game._hand.visible, "a hand shows how")
+		await _follow_shop(game, "162-%s-%d" % [shop, number + 1] if number != 1 else "")
+		_check(game.till.sum == order["total"], "the till has added it up: %d kr" % order["total"])
+		await _until(func() -> bool: return game.step.get_script() == ShopGame.CHANGE, 4.0)
+		await _shop_ready(game)
+		await _wait(0.8)
+		_check(game.till._label.text == "%d kr" % order["total"], "and shows it")
+		var change := game.step
+		_check(change.due > 0 and change.due + order["total"] == Money.sum(order["paid"]), "%d kr back" % change.due)
+		await _shot("163-%s-pay-%d" % [shop, number + 1])
+		await _follow_shop(game, "164-%s-change-%d" % [shop, number + 1] if number == 2 else "")
+		_check(Money.sum(change.given) == change.due, "the change is right")
+		await _until(func() -> bool: return game.served == number + 1, 3.0)
+		_check(game.served == number + 1, "a star")
+	_check(people.size() == ShopGame.CUSTOMERS, "different people")
+	await _until(func() -> bool: return _find("Again") != null, 5.0)
+	await _wait(0.3)
+	await _shot("165-shop-end-" + shop)
+	_check((_find("Earned") as Label).text == "%d kr" % game.earned and game.earned > 0, "she sees what's in the till")
+	_check(WritingProgress.is_finished("shop", shop, true) and not WritingProgress.is_finished("shop", shop, false), "done, with help")
+	await _check_end_home("Pick_ice")
+	_heard(["tick", "undo", "coin", "register", "done", "fanfare"] + {"ice": ["plop"], "vegetables": ["plop"], "grocery": ["beep", "right", "paper"]}[shop])
+
+
+## Nothing that's wrong is ever sold.
+func _check_wrong_goods(game: ShopGame, shop: String) -> void:
+	var step := game.step
+	match shop:
+		"ice":
+			var wrong: String = ShopOrders.FLAVOURS.keys().filter(func(one: String) -> bool: return not one in step.flavours)[0]
+			await _drag_along(game, [step.shelf_of(wrong).at, step.TIP + Vector2(0, -200)])
+			_check(step.cone.flavours.is_empty() and game.till.sum == 0, "the wrong flavour goes back")
+			await _drag_along(game, [step.shelf_of(step.toppings[0]).at, step.TIP + Vector2(0, -200)])
+			_check(step.cone.toppings.is_empty(), "nothing to put on before there's a scoop")
+			await _drag_along(game, [step.shelf_of(step.flavours[0]).at, Vector2(700, 640)])
+			_check(step.cone.flavours.is_empty(), "dropped beside, it goes back")
+		"vegetables":
+			var asked: String = step.order["counts"].keys()[0]
+			for i in step.order["counts"][asked] + 1:
+				# A tap is enough.
+				await _tap(_at(game, step.shelf_of(asked).at))
+			_check(step.counts[asked] == step.order["counts"][asked] + 1, "she can take too many")
+			await _wait(1.6)
+			_check(game.till._shown == game.till.sum and game.till.sum > 0, "the till has kept up")
+			await _shot("161-vegetables-too-many")
+			await _tap(_at(game, step.ok.position))
+			_check(not step.busy, "but then it isn't right")
+			await _wait(0.4)
+			await _tap(_at(game, step.in_basket[-1].position))
+			_check(step.counts[asked] == step.order["counts"][asked] and game.till.sum == ShopOrders.VEGETABLES[asked][1] * step.counts[asked], "one goes back, and its price too")
+		"grocery":
+			await _until(func() -> bool: return step.goods[0].node.position.distance_to(step.place_of(step.goods[0])) < 2.0, 2.0)
+			await _wait(0.3)
+			await _shot("161-grocery-belt")
+			var count: int = step.goods.size()
+			for one: Variant in step.goods.duplicate():
+				await _drag_along(game, [step.place_of(one), step.SCANNER] if one.kilos else [step.place_of(one), Vector2(1000, 560), step.ON_SCALE])
+				await _wait(0.5)
+			_check(step.goods.size() == count and step.weighed == null and game.till.sum == 0, "fruit has no stripes, and milk isn't weighed")
+			_check(step.goods.all(func(one: Variant) -> bool: return one.node.position.distance_to(step.place_of(one)) < 2.0), "all are on the belt again")
+			var package: Variant = step.goods.filter(func(one: Variant) -> bool: return one.kilos == 0)[0]
+			await _drag_along(game, [step.place_of(package) + Vector2(-85, 0), step.SCANNER + Vector2(30, 0)])
+			_check(not package in step.goods and game.till.sum == ShopOrders.price_of(package.item, 0), "held by the edge it's scanned too")
+
+
+## Without help: nothing is said about the change until it has been wrong twice.
+func _test_shop_alone() -> void:
+	var game := await _open_shop("ice", false)
+	await _shop_ready(game)
+	await _follow_shop(game)
+	await _until(func() -> bool: return game.step.get_script() == ShopGame.CHANGE, 4.0)
+	await _shop_ready(game)
+	await _wait(0.8)
+	var change := game.step
+	_check(change._question.text.ends_with("= ?") and change.hint().is_empty(), "she has to work it out herself")
+	await _shot("166-alone")
+	await _tap(_at(game, change.ok.position))
+	_check(not change.busy, "nothing isn't enough")
+	# With ones only. There's room for them all.
+	for i in change.due + 1:
+		await _drag_along(game, [change.shelf_of("1").at, change.TRAY])
+	await _wait(0.4)
+	_check(change.pieces.size() == change.due + 1, "one too many")
+	await _shot("167-alone-ones")
+	await _tap(_at(game, change.ok.position))
+	await _wait(0.3)
+	_check(not change.busy and change._question.text.ends_with("= %d" % change.due), "after two mistakes there's help")
+	await _shot("168-alone-helped")
+	await _tap(_at(game, change.pieces[-1].position))
+	_check(change.pieces.size() == change.due, "one goes back")
+	for value: String in ["20", "50", "20", "100", "20"]:
+		await _tap(_at(game, change.shelf_of(value).at))
+	await _wait(0.4)
+	await _shot("168-many-notes")
+	for i in 5:
+		await _tap(_at(game, change.pieces[-1].position))
+		await _wait(0.3)
+	_check(change.pieces.size() == change.due, "all the notes go back too")
+	await _wait(0.3)
+	await _tap(_at(game, change.ok.position))
+	_check(change.busy, "and any coins will do")
+	await _until(func() -> bool: return game.served == 1, 4.0)
+	_check(game.served == 1, "a star")
+
+	# Counting vegetables on her own.
+	await _tap_node("Back")
+	await _wait(0.4)
+	await _tap_node("Pick_vegetables")
+	await _shop_ready(game)
+	var stand := game.step
+	_check(not stand.is_helping(), "no dots to count with")
+	var unasked: String = ShopOrders.VEGETABLES.keys().filter(func(one: String) -> bool: return not one in stand.order["counts"])[0]
+	await _tap(_at(game, stand.shelf_of(unasked).at))
+	await _wait(0.4)
+	for i in 2:
+		await _tap(_at(game, stand.ok.position))
+		await _wait(0.4)
+	_check(stand.is_helping() and stand.hint().size() == 1, "after two mistakes there are, and the hand shows what to put back")
+	await _shot("169-vegetables-helped")
+	for i in 20:
+		await _tap(_at(game, stand.shelf_of(unasked).at))
+	_check(stand.in_basket.size() == stand.MOST, "the basket gets full")
+	await _wait(0.4)
+	await _shot("169-vegetables-full")
+
+
+func _test_shop_leave() -> void:
+	for shop: String in ShopGame.SHOPS:
+		var game := await _open_shop(shop)
+		# While the customer is on the way, in the middle of serving, and holding something.
+		await _tap_node("Back")
+		await _wait(0.3)
+		_check(_find("Pick_ice") != null, "home leads to the shops")
+		await _tap_node("Pick_" + shop)
+		await _shop_ready(game)
+		_touch(0, _at(game, game.step.hint()[0]), true)
+		await _wait(0.1)
+		game._notification(NOTIFICATION_APPLICATION_PAUSED)
+		await _wait(0.5)
+		_check(game.step._held == null and game.till.sum == 0, "what she holds goes back when the phone rings")
+		_touch(0, _at(game, Vector2(900, 300)), false)
+		await _drag_along(game, Array(game.step.hint()))
+		await _tap_node("Back")
+		await _wait(1.6)
+		_check(_find("Pick_ice") != null and game.step == null, "and nothing happens afterwards")
+	await _tap_node("Home")
+	await _wait(0.4)
+	_check(_find("OpenAffär") != null, "and then home")

@@ -425,13 +425,14 @@ def ambulance():
     }
     for n, (skin, shirt, trousers, behind, hair) in looks.items():
         limb = lambda d: l(d, INK, 20) + l(d, skin, 11)
-        for mood in ('sad', 'happy'):
+        for mood in ('sad', 'happy', 'smile'):
             up = mood == 'happy'
             legs = ''.join(r(x, 106, 17, 54, 7, skin, line(INK, 5)) + p(f'M{x - 5} 166 Q{x - 5} 154 {x + 8.5} 154 Q{x + 22} 154 {x + 22} 166Z', '#fffdf8', line(INK, 5)) for x in (44, 67))
             extra = '<g class="face">' + ''.join(f'<ellipse cx="{x}" cy="43" rx="10" ry="10" fill="none" stroke="{INK}" stroke-width="3"/>' for x in (52, 76)) + l('M62 42 Q64 40 66 42', INK, 3) + '</g>' if n == 3 else ''
             parts = [behind(), legs, limb('M46 82 L30 112'), limb('M82 82 L108 60') if up else limb('M82 82 L98 112'), r(41, 98, 46, 30, 10, trousers), r(40, 70, 48, 42, 15, shirt),
-                     e(64, 44, 30, 28, skin), hair(), face(64, 45, 0.95, 'open' if up else 'sad', '#ff8f8f'), extra]
-            art(f'person_{n}_{mood}', *parts, w=128, h=176, **put)
+                     e(64, 44, 30, 28, skin), hair(), face(64, 45, 0.95, 'open' if up else mood, '#ff8f8f'), extra]
+            if mood != 'smile':
+                art(f'person_{n}_{mood}', *parts, w=128, h=176, **put)
             art(f'patient_{n}_{mood}', *parts, w=128, h=176, k=5, folder=folder)
 
     big = dict(k=3, folder=folder)
@@ -603,6 +604,73 @@ def night():
     art('night', e(64, 64, 58, 58, '#3b4691'), '<g transform="translate(12 14) scale(0.8)">' + p('M78 10 A54 54 0 1 0 118 78 A44 44 0 0 1 78 10Z', '#ffe89a') + '<g class="face">' + l('M34 66 Q40 72 46 66 M60 74 Q66 80 72 74', INK, 5) + l('M44 86 Q50 93 57 89', INK, 5) + '</g></g>', p(star(94, 40, 13, 6), '#ffffff', line(INK, 4)), k=3, folder='menu')
 
 
+def shop():
+    """The three shops, what they sell, the till and the money. The customers are the people from the ambulance."""
+    big = dict(k=3, folder='games/shop/art')
+    thin = line(INK, 4)
+    metal, wood = '#dfe7ef', '#e3a765'
+    group = lambda x, y, s, *parts: f'<g transform="translate({x} {y}) scale({s})">' + ''.join(parts) + '</g>'
+
+    # Ice cream
+    pear = p('M64 14 Q82 14 84 42 Q112 62 104 92 Q94 118 64 118 Q34 118 24 92 Q16 62 44 42 Q46 14 64 14Z', '#b5dc5a') + l('M64 16 Q64 4 74 0', '#8a5a34', 9)
+    orange = e(64, 66, 50, 50, '#ff9f2e') + p('M64 20 Q80 0 104 10 Q92 30 64 20Z', '#5bb537', line(INK, 5))
+    vanilla = ''.join(f'<g transform="rotate({72 * i} 64 64)">' + e(64, 32, 17, 28, '#fffdf8', line(INK, 5)) + '</g>' for i in range(5)) + e(64, 64, 15, 15, '#ffd23f', line(INK, 5))
+    strawberry = p('M64 120 C18 92 4 50 24 32 C42 20 56 28 64 34 C72 28 86 20 104 32 C124 50 110 92 64 120Z', '#ff4766') + p('M64 42 Q48 46 32 32 Q40 22 50 22 Q50 8 64 4 Q78 8 78 22 Q88 22 96 32 Q80 46 64 42Z', '#5bb537', line(INK, 5))
+    blueberry = e(64, 66, 50, 50, '#4a6cf7') + p(star(66, 52, 21, 10), '#2b3a99', line('#2b3a99', 5))
+    chocolate = r(14, 24, 100, 80, 12, '#9a5f3c') + l('M64 26 L64 102 M16 64 L112 64', INK, 5)
+    for name, color, sign in (('vanilla', '#fff0b3', vanilla), ('chocolate', '#a56a45', chocolate), ('strawberry', '#ff9dbb', strawberry),
+                              ('pear', '#c3e88d', pear), ('blueberry', '#9d8cf0', blueberry), ('orange', '#ffb95e', orange)):
+        art('scoop_' + name, p('M10 62 Q10 8 60 8 Q110 8 110 62 Q118 74 108 82 Q100 88 92 80 Q86 94 74 90 Q66 88 62 82 Q54 98 42 90 Q34 86 32 80 Q22 90 12 82 Q2 74 10 62Z', color), w=120, h=100, **big)
+        art('tub_' + name, p('M14 52 Q14 30 34 32 Q44 12 66 20 Q86 6 106 22 Q130 16 134 34 Q148 38 146 54Z', color), p('M6 48 L154 48 L146 118 Q145 126 136 126 L24 126 Q15 126 14 118Z', metal), e(80, 88, 28, 28, '#fffdf8', thin), group(57.6, 65.6, 0.35, sign), w=160, h=132, **big)
+    art('cone', p('M8 12 L92 12 Q96 14 94 20 L56 126 Q50 134 44 126 L6 20 Q4 14 8 12Z', '#f0bd72'), l('M26 16 L62 104 M50 16 L72 76 M74 16 L38 104 M50 16 L28 76', '#c98a3d', 4), w=100, h=136, **big)
+    art('holder', p('M26 20 L114 20 L126 60 Q126 68 118 68 L22 68 Q14 68 14 60Z', '#8fd8ff'), e(70, 20, 46, 13, '#d6f1fd'), e(70, 21, 28, 7, '#5a9fd0', N), w=140, h=76, **big)
+    art('top_sauce', p('M14 50 Q14 6 60 6 Q106 6 106 50 Q106 62 98 62 Q90 62 88 50 Q84 74 74 74 Q64 74 64 54 Q56 60 52 54 Q48 66 40 66 Q32 66 30 50 Q28 60 22 60 Q14 60 14 50Z', '#7d4a2f'), w=120, h=80, **big)
+    art('top_sprinkles', *[l(f'M{x} {y} l{a} {b}', INK, 11) + l(f'M{x} {y} l{a} {b}', c, 6.5) for x, y, a, b, c in ((24, 40, 6, -8, '#ff4d6d'), (40, 20, 9, 4, '#4cc9f0'), (62, 14, 9, -2, '#ffd23f'), (84, 24, 4, 9, '#8ac926'), (98, 44, 2, 9, '#b36bf0'), (44, 42, 9, 2, '#8ac926'), (66, 34, 5, 8, '#ff4d6d'), (28, 60, 8, 3, '#ffd23f'), (56, 62, 8, -5, '#b36bf0'), (80, 54, 8, 4, '#4cc9f0'))], w=120, h=80, **big)
+    art('top_cherry', l('M32 34 Q34 14 50 6', INK, 9), l('M32 34 Q34 14 50 6', '#63b83b', 4), e(32, 50, 24, 23, '#e8173d'), w=64, h=78, **big)
+    wafer = r(14, 6, 24, 116, 9, '#f0bd72') + l('M16 34 L36 22 M16 58 L36 46 M16 82 L36 70 M16 106 L36 94', '#a8662f', 5)
+    art('top_wafer', wafer, w=52, h=128, **big)
+    art('jar_sprinkles', r(20, 40, 88, 94, 18, '#d6f1fd'), *[l(f'M{x} {y} l{a} {b}', c, 8) for x, y, a, b, c in ((34, 112, 8, 6, '#ff4d6d'), (54, 116, 9, -4, '#ffb703'), (76, 112, 8, 5, '#4cc9f0'), (92, 104, 2, -9, '#8ac926'), (36, 98, 9, -3, '#b36bf0'), (62, 100, 8, 5, '#8ac926'), (82, 96, -8, 3, '#ff4d6d'))], p('M20 46 Q20 10 64 10 Q108 10 108 46Z', '#ff7fa5'), *[e(x, y, 4, 4, INK, N) for x, y in ((46, 28), (64, 22), (82, 28))], face(64, 66, 1.0), w=128, h=142, **big)
+    art('jar_sauce', p('M56 8 L72 8 L78 40 L50 40Z', '#ffd23f'), r(24, 38, 80, 96, 22, '#7d4a2f'), r(34, 58, 60, 56, 16, '#ffe3c2', thin), face(64, 82, 1.0), w=128, h=142, **big)
+    art('jar_cherry', r(16, 34, 96, 100, 20, '#ffe0e8'), *[e(x, y, 14, 14, '#e8173d', thin) for x, y in ((38, 114), (66, 116), (92, 112), (50, 94), (80, 92))], r(22, 10, 84, 28, 10, '#5bb537'), face(64, 60, 1.0), w=128, h=142, **big)
+    art('jar_wafer', *[group(x, y, 0.72, f'<g transform="rotate({a} 26 64)">' + wafer + '</g>') for x, y, a in ((20, 0, -10), (70, 2, 12), (46, -2, 0))], p('M18 56 L110 56 L100 126 Q99 134 90 134 L38 134 Q29 134 28 126Z', '#8fd8ff'), face(64, 92, 1.0), w=128, h=142, **big)
+
+    # Vegetables and fruit
+    art('cucumber', p('M22 20 Q90 2 168 20 Q184 38 168 56 Q90 74 22 56 Q6 38 22 20Z', '#5fb548'), l('M40 28 L60 25 M84 24 L108 24 M130 27 L150 30 M50 46 L74 49 M100 50 L126 48', '#a6dc7f', 5), w=190, h=76, **big)
+    art('apple', p('M64 34 Q92 16 110 36 Q128 62 104 102 Q90 122 64 114 Q38 122 24 102 Q0 62 18 36 Q36 16 64 34Z', '#f2495c'), l('M64 36 Q62 18 72 8', INK, 11), l('M64 36 Q62 18 72 8', '#8a5a34', 5), p('M74 20 Q88 2 108 10 Q100 28 74 20Z', '#5bb537', line(INK, 5)), w=128, h=124, **big)
+    art('banana', p('M24 14 Q32 4 42 12 Q44 62 88 78 Q122 86 138 76 Q150 78 146 92 Q124 122 78 112 Q20 94 24 14Z', '#ffd93d'), l('M34 40 Q46 92 100 98', '#dba400', 5), p('M24 14 Q32 4 42 12 L42 22 L24 24Z', '#8a5a34', line(INK, 5)), w=156, h=124, **big)
+    art('crate', r(6, 6, 268, 98, 12, wood), l('M10 54 L270 54', INK, 5), *[e(x, y, 4, 4, '#a5713a', N) for x in (22, 258) for y in (30, 80)], w=280, h=110, **big)
+    art('basket_back', p('M40 90 Q40 6 150 6 Q260 6 260 90 L240 90 Q240 24 150 24 Q60 24 60 90Z', '#c98a4a'), e(150, 92, 132, 26, '#a5713a'), w=300, h=124, **big)
+    art('basket_front', p('M14 8 Q150 48 286 8 L262 112 Q258 126 244 126 L56 126 Q42 126 38 112Z', '#eebc7c'), l('M26 52 Q150 84 274 52 M34 88 Q150 112 266 88 M84 30 L96 122 M150 40 L150 122 M216 30 L204 122', '#c98a4a', 5), w=300, h=132, **big)
+
+    # The grocery store
+    art('scanner', r(6, 6, 188, 118, 20, '#8a93a8'), r(26, 24, 148, 82, 12, '#36405a'), l('M40 40 L160 90 M160 40 L40 90', '#5b688a', 5), w=200, h=130, **big)
+    art('scale', p('M62 60 L158 60 L170 96 L50 96Z', '#b9c4d6'), r(8, 40, 204, 24, 12, metal), r(24, 92, 172, 72, 18, '#8fe0c0'), r(48, 104, 124, 46, 10, '#2f4858', thin), w=220, h=172, **big)
+    art('bag', p('M16 22 L30 8 L46 20 L62 8 L78 20 L94 8 L110 20 L126 8 L144 22 L138 170 Q138 178 130 178 L30 178 Q22 178 22 170Z', '#eec391'), face(80, 100, 1.5), w=160, h=184, **big)
+    art('barcode', r(4, 4, 72, 48, 6, '#ffffff', thin), l('M16 14 L16 42 M31 14 L31 42 M56 14 L56 42', INK, 4), l('M24 14 L24 42 M44 14 L44 42 M64 14 L64 42', INK, 7), w=80, h=56, **big)
+
+    # The till and the money. Colours and sizes are like Swedish money, the pictures are our own.
+    art('till', p('M34 96 L186 96 L212 176 L8 176Z', '#ff9dbb'), r(4, 172, 212, 56, 12, '#ff7fa5'), r(84, 192, 52, 14, 7, '#ffe3ec', thin), r(92, 74, 36, 30, 4, metal), *[r(x, y, 26, 17, 6, c, thin) for y, row in ((112, ('#ffffff', '#ffffff', '#ffffff', '#ffd23f')), (140, ('#ffffff', '#ffffff', '#ffffff', '#7ed6a5'))) for x, c in zip((50, 82, 114, 146), row)], r(8, 6, 204, 78, 16, '#2f4858'), w=220, h=234, **big)
+    art('tray', r(6, 6, 288, 128, 40, '#8fe0c0'), r(24, 22, 252, 96, 28, '#c9f2e2', thin), w=300, h=140, **big)
+    for value, size, color, edge in ((1, 60, '#e39a6b', '#b8693c'), (2, 60, '#e39a6b', '#b8693c'), (5, 60, '#ffd257', '#d99a1c'), (10, 60, '#ffd257', '#d99a1c')):
+        art(f'coin_{value}', e(64, 64, size, size, color), f'<ellipse cx="64" cy="64" rx="48" ry="48" fill="none" stroke="{edge}" stroke-width="4"/>', w=128, h=128, k=2, folder='games/shop/art')
+    flower = ''.join(f'<g transform="rotate({72 * i} 64 64)">' + e(64, 34, 17, 26, '#ffffff', line(INK, 5)) + '</g>' for i in range(5)) + e(64, 64, 14, 14, '#ffd23f', line(INK, 5))
+    fish = p('M86 64 L116 38 L116 90Z', '#ff7b54', line(INK, 5)) + e(58, 64, 44, 30, '#ffd166', line(INK, 5)) + '<g class="face">' + e(36, 58, 5, 6, INK, N) + '</g>'
+    crown = p('M16 98 L10 40 L40 62 L64 24 L88 62 L118 40 L112 98Z', '#ffd23f', line(INK, 6))
+    for value, wide, color, pale, sign in ((20, 240, '#b79be8', '#dccdf7', flower), (50, 252, '#ffb074', '#ffdcbf', fish), (100, 266, '#86bdf2', '#cde4fb', crown)):
+        art(f'note_{value}', r(4, 4, wide - 8, 124, 12, color), r(16, 16, wide - 32, 100, 8, pale, N), group(wide - 104, 24, 0.66, sign), w=wide, h=132, k=2, folder='games/shop/art')
+
+    # The shops, for the menu and to choose from
+    def front(color, stripe, *goods):
+        roof = ''.join(p(f'M{8 + 28 * i} 10 L{36 + 28 * i} 10 L{36 + 28 * i} 44 A14 14 0 0 1 {8 + 28 * i} 44Z', stripe if i % 2 else '#fffdf8', line(INK, 5)) for i in range(5))
+        return r(16, 30, 124, 112, 8, color) + ''.join(goods) + r(4, 104, 148, 46, 10, wood) + face(78, 122, 1.25) + roof
+    top = lambda name, x, y, s: group(x, y, s, name)
+    art('shop_ice', front('#d6f1fd', '#ff9dbb', group(56, 50, 0.46, p('M8 62 L92 62 L50 150Z', '#f0bd72'), e(50, 44, 42, 38, '#ff9dbb')), group(24, 66, 0.3, e(64, 64, 56, 50, '#c3e88d')), group(100, 66, 0.3, e(64, 64, 56, 50, '#a56a45'))), w=156, h=156, k=4, folder='games/shop/art')
+    carrot = p('M20 10 L44 10 Q50 60 32 92 Q14 60 20 10Z', '#ff9a1f', line(INK, 7)) + l('M32 10 L22 -10 M32 10 L32 -14 M32 10 L44 -10', '#5bb537', 8)
+    art('shop_vegetables', front('#e2f5c9', '#7ccf6b', group(28, 64, 0.5, carrot), group(56, 58, 0.36, e(64, 72, 52, 48, '#ff4d57'), p(star(64, 34, 24, 10), '#5bb537', line(INK, 6))), group(100, 62, 0.33, e(64, 64, 54, 50, '#ffb703'), l('M64 16 L64 2', '#5bb537', 14))), w=156, h=156, k=4, folder='games/shop/art')
+    art('shop_grocery', front('#ffe9bd', '#5cb8f0', group(28, 58, 0.36, p('M24 50 L42 22 L86 22 L104 50 L104 120 L24 120Z', '#ffffff'), r(24, 62, 80, 22, 0, '#36b8f0', N)), group(64, 60, 0.36, r(20, 20, 88, 100, 20, '#f2495c'), r(24, 6, 80, 26, 8, '#ffd08a')), group(98, 60, 0.34, p('M24 14 Q32 4 42 12 Q44 62 88 78 Q122 86 138 76 Q150 78 146 92 Q124 122 78 112 Q20 94 24 14Z', '#ffd93d'))), w=156, h=156, k=4, folder='games/shop/art')
+    art('shop', front('#ffe9bd', '#ff7fa5', group(30, 60, 0.36, e(64, 72, 52, 48, '#ff4d57'), p(star(64, 34, 24, 10), '#5bb537', line(INK, 6))), group(66, 56, 0.44, p('M8 52 L92 52 L50 130Z', '#f0bd72'), e(50, 40, 40, 34, '#9d8cf0')), group(102, 62, 0.28, e(64, 64, 56, 56, '#ffd257', line(INK, 9)))), w=156, h=156, k=2.5, folder='menu')
+
+
 def icons_and_stamps():
     teeth = [rotate(box(53, 6, 75, 40), 45 * i, origin=(64, 64)) for i in range(8)]
     wheel = unary_union([Point(64, 64).buffer(42, 24), *teeth]).buffer(-4).buffer(8).buffer(-4)
@@ -622,4 +690,5 @@ if __name__ == '__main__':
     city()
     ambulance()
     night()
+    shop()
     icons_and_stamps()
